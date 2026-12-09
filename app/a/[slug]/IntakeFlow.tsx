@@ -706,7 +706,7 @@ function ResultStep({ result, artistName }: { result: SubmissionResult; artistNa
   const firstName = artistName.split(" ")[0];
 
   if (result.status === "GREEN_AUTO_BOOKABLE") {
-    return <BookingStep result={result} />;
+    return <BookingStep result={result} artistName={artistName} />;
   }
 
   if (result.status === "YELLOW_ARTIST_REVIEW") {
@@ -724,21 +724,21 @@ function ResultStep({ result, artistName }: { result: SubmissionResult; artistNa
     );
   }
 
-  return <ConsultationBookingStep submissionId={result.submissionId} artistFirstName={firstName} />;
+  return <ConsultationBookingStep submissionId={result.submissionId} artistFirstName={firstName} artistName={artistName} />;
 }
 
 // ---------------------------------------------------------------------------
 // Booking — fetches real available slots and lets the client pick one
 // ---------------------------------------------------------------------------
 
-function BookingStep({ result }: { result: SubmissionResult }) {
+function BookingStep({ result, artistName }: { result: SubmissionResult; artistName: string }) {
   const [booked, setBooked] = useState<Slot | null>(null);
 
   if (booked) {
     return (
       <BookedConfirmation
         slot={booked}
-        title="Tattoo appointment"
+        title={`Tattoo with ${artistName}`}
         depositAmount={result.deposit.amount}
         depositInstructions={result.deposit.instructions}
       />
@@ -782,14 +782,16 @@ function BookingStep({ result }: { result: SubmissionResult }) {
 function ConsultationBookingStep({
   submissionId,
   artistFirstName,
+  artistName,
 }: {
   submissionId: string;
   artistFirstName: string;
+  artistName: string;
 }) {
   const [booked, setBooked] = useState<Slot | null>(null);
 
   if (booked) {
-    return <BookedConfirmation slot={booked} title="Consultation" />;
+    return <BookedConfirmation slot={booked} title={`Tattoo consultation with ${artistName}`} />;
   }
 
   return (

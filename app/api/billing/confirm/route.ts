@@ -3,10 +3,10 @@ import { prisma } from "@/lib/db";
 import { getSessionArtistId } from "@/lib/auth";
 import { getStripe } from "@/lib/stripe";
 
-// Lands here straight from Stripe Checkout's success_url. No webhook is
-// wired up yet (see SETUP.md), so this is currently the only place a new
-// subscription's status gets written — later status changes (renewal,
-// cancellation, failed payment) won't update until a webhook is added.
+// Lands here straight from Stripe Checkout's success_url, so a new artist is
+// unlocked the moment they return. Every later change (trial ending,
+// renewal, failed payment, cancellation) arrives through
+// /api/billing/webhook.
 export async function GET(req: NextRequest) {
   const sessionId = req.nextUrl.searchParams.get("session_id");
   const artistId = await getSessionArtistId();
