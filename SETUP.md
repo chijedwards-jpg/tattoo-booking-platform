@@ -139,3 +139,32 @@ own Google account, then put the credentials in `.env`.
 
 Each artist connects their own calendar independently — this is one app
 registration shared by everyone using the platform, not a per-artist setup.
+
+## Setting up Stripe billing
+
+Artists pay the platform a monthly subscription (14-day trial) through
+Stripe Checkout. Do these steps once in **test mode**, then again in
+**live mode** when you're ready to charge real cards (test and live have
+separate keys, prices, customers and webhooks).
+
+1. **Product catalog → Add product**: a recurring monthly price. Copy its
+   price ID (`price_...`) into `STRIPE_PRICE_ID`.
+2. **Developers → API keys**: copy the secret key into `STRIPE_SECRET_KEY`.
+3. **Developers → Webhooks → Add endpoint**: URL
+   `<APP_URL>/api/billing/webhook`, events `checkout.session.completed`,
+   `customer.subscription.created`, `customer.subscription.updated`,
+   `customer.subscription.deleted`, `customer.subscription.paused`,
+   `customer.subscription.resumed`. Copy the signing secret (`whsec_...`)
+   into `STRIPE_WEBHOOK_SECRET`.
+4. **Settings → Billing → Customer portal**: turn it on, so artists can
+   update their card and cancel from the Billing page.
+
+Switching to live mode: customers and subscriptions made in test mode don't
+exist in live mode, so any artist who subscribed with a test card has to
+subscribe again (their saved test IDs must be cleared first).
+
+## Daily reminders job
+
+`vercel.json` runs `/api/cron/reminders` once a day. Set `CRON_SECRET` (any
+long random string) in Vercel; Vercel sends it with each run, and the job
+turns away anyone else. On the live site the job won't run without it.

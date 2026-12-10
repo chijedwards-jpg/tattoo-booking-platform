@@ -24,10 +24,16 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * first (remindersSentDays / reviewRequestedAt), so a repeat run — or anyone
  * else hitting this URL — can't send a client the same email twice. When
  * CRON_SECRET is set, Vercel sends it as a bearer token and everything
- * else is turned away.
+ * else is turned away. On the live site a missing CRON_SECRET turns
+ * everyone away, so a forgotten env var can't leave this job open to the
+ * public; locally it still runs without one.
  */
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
+  if (!secret && process.env.VERCEL_ENV === "production") {
+    console.error("CRON_SECRET is not set; refusing to run reminders");
+    return NextResponse.json({ error: "Cron not configured" }, { status: 503 });
+  }
   if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
