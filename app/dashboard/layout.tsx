@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { getSessionArtistId } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import { hasActiveSubscriptionAccess } from "@/lib/stripe";
+import { hasActiveSubscriptionAccess, yearlyPlanLabel } from "@/lib/stripe";
 import { effectiveSubscriptionStatus, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 import { SubscribeButton } from "./SubscribeButton";
 import { TimeZoneAutoDetect } from "./TimeZoneAutoDetect";
@@ -20,6 +20,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // (including children, which assume a usable account), just the paywall.
   // A studio member is let in on the studio owner's plan.
   if (!hasActiveSubscriptionAccess(effectiveSubscriptionStatus(artist))) {
+    const yearlyLabel = await yearlyPlanLabel();
     return (
       <main className="flex min-h-screen items-center justify-center bg-paper px-6 text-ink">
         <div className="w-full max-w-sm text-center">
@@ -29,8 +30,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
               ? "Your subscription was canceled. Resubscribe to get back into your dashboard."
               : "Start your 14-day free trial to set up your booking page and dashboard."}
           </p>
-          <div className="mt-6 flex justify-center">
+          <div className="mt-6 flex flex-col items-center gap-3">
             <SubscribeButton label="Start free trial — $29/mo after" />
+            {yearlyLabel && (
+              <SubscribeButton quiet interval="year" label={`Or pay yearly — ${yearlyLabel} after the trial`} />
+            )}
           </div>
           <div className="mt-4 flex justify-center">
             <LogoutButton className="text-sm text-grey underline hover:text-ink" />

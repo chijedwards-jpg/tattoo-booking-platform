@@ -19,13 +19,52 @@ export function hasActiveSubscriptionAccess(status: string | null): boolean {
 
 const TRIAL_PERIOD_DAYS = 14;
 
+export type PlanInterval = "month" | "year";
+
+/** The yearly plan shows up only once its Stripe price is set in STRIPE_YEARLY_PRICE_ID. */
+export function yearlyPlanAvailable(): boolean {
+  return !!process.env.STRIPE_YEARLY_PRICE_ID;
+}
+
+let yearlyLabelCache: { label: string | null; at: number } | null = null;
+
+/**
+ * The yearly price as Stripe has it, like "$290/yr", so changing the price in
+ * Stripe changes what the site shows. Cached for 10 minutes; null when the
+ * yearly plan isn't set up or Stripe can't be reached.
+ */
+export async function yearlyPlanLabel(): Promise<string | null> {
+  const priceId = process.env.STRIPE_YEARLY_PRICE_ID;
+  if (!priceId || !process.env.STRIPE_SECRET_KEY) return null;
+  if (yearlyLabelCache && Date.now() - yearlyLabelCache.at < 10 * 60 * 1000) return yearlyLabelCache.label;
+  let label: string | null = null;
+  try {
+    const price = await getStripe().prices.retrieve(priceId);
+    if (price.unit_amount != null && price.recurring?.interval === "year") {
+      const amount = price.unit_amount / 100;
+      const text = new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: price.currency.toUpperCase(),
+        maximumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+      }).format(amount);
+      label = `${text}/yr`;
+    }
+  } catch {
+    label = null;
+  }
+  yearlyLabelCache = { label, at: Date.now() };
+  return label;
+}
+
 export async function createSubscriptionCheckoutSession(params: {
   artistId: string;
   email: string;
   stripeCustomerId: string | null;
+  interval?: PlanInterval;
 }): Promise<string> {
   const appUrl = process.env.APP_URL ?? "http://localhost:3000";
-  const priceId = process.env.STRIPE_PRICE_ID;
+  const yearly = params.interval === "year" && yearlyPlanAvailable();
+  const priceId = yearly ? process.env.STRIPE_YEARLY_PRICE_ID : process.env.STRIPE_PRICE_ID;
   if (!priceId) throw new Error("STRIPE_PRICE_ID is not set in .env");
 
   const session = await getStripe().checkout.sessions.create({

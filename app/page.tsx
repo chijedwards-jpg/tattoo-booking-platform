@@ -1,4 +1,8 @@
 import { Zap, CalendarClock, Wallet, Globe } from "lucide-react";
+import { yearlyPlanLabel } from "@/lib/stripe";
+
+// The yearly price is read from Stripe, so refresh it every 10 minutes.
+export const revalidate = 600;
 
 const FEATURES = [
   {
@@ -44,7 +48,8 @@ function NavButton({ href, children, primary }: { href: string; children: React.
   );
 }
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const yearlyLabel = await yearlyPlanLabel();
   return (
     <main className="bg-paper text-ink">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
@@ -106,6 +111,15 @@ export default function LandingPage() {
           <p className="font-mono text-[11px] uppercase tracking-wide text-grey">One simple plan</p>
           <p className="mt-2 font-display text-4xl text-ink">$29<span className="text-lg text-grey">/mo</span></p>
           <p className="mt-1 text-sm text-grey">14-day free trial, then billed monthly.</p>
+          {yearlyLabel && (
+            <p className="mt-1 text-sm text-grey">
+              Or{" "}
+              <a href="/signup?plan=year" className="text-ink underline">
+                pay yearly, {yearlyLabel}
+              </a>
+              .
+            </p>
+          )}
           <ul className="mt-5 space-y-2 text-left text-sm text-ink">
             <li>— Your own public booking page</li>
             <li>— Auto-books the simple requests, no back-and-forth</li>
