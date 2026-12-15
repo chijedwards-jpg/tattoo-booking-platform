@@ -19,7 +19,7 @@ const FEATURES = [
   {
     Icon: Globe,
     title: "Your own booking page",
-    body: "Every artist gets a public page at yoursite.com/a/your-name — pricing rules, styles, availability, and booking policies, all set by you.",
+    body: "Every artist gets their own public booking page, with their name in the link — pricing rules, styles, availability, and booking policies, all set by you.",
   },
 ];
 

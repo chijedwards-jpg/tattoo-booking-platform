@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { findOpenSlots } from "@/lib/slots";
+import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE } from "@/lib/subscriptionAccess";
 
 export async function GET(req: NextRequest) {
   const submissionId = req.nextUrl.searchParams.get("submissionId");
@@ -17,6 +18,9 @@ export async function GET(req: NextRequest) {
 
   if (!submission || !submission.artist.bookingRules) {
     return NextResponse.json({ error: "Submission not found" }, { status: 404 });
+  }
+  if (!acceptsClientBookings(submission.artist)) {
+    return NextResponse.json({ error: NOT_TAKING_BOOKINGS_MESSAGE }, { status: 403 });
   }
 
   const durationMins =

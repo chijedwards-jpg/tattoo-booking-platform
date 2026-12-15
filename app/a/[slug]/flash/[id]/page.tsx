@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
 import { isFlashBookable } from "@/lib/flash";
+import { acceptsClientBookings } from "@/lib/subscriptionAccess";
 import { FlashBooking } from "./FlashBooking";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ async function loadDesign(id: string, slug: string) {
       oneOff: true,
       active: true,
       claimedAt: true,
-      artist: { select: { slug: true, name: true } },
+      artist: { select: { slug: true, name: true, stripeSubscriptionStatus: true } },
     },
   });
   return design && design.artist.slug === slug ? design : null;
@@ -47,7 +48,7 @@ export default async function FlashDesignPage({ params }: { params: { slug: stri
         durationMins: design.durationMins,
         oneOff: design.oneOff,
       }}
-      available={isFlashBookable(design)}
+      available={isFlashBookable(design) && acceptsClientBookings(design.artist)}
     />
   );
 }

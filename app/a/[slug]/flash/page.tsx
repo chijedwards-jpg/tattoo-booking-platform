@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import { ChevronLeft } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatFlashDuration, isFlashBookable } from "@/lib/flash";
+import { acceptsClientBookings } from "@/lib/subscriptionAccess";
+import NotTakingBookings from "../NotTakingBookings";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +26,8 @@ export default async function FlashGalleryPage({ params }: { params: { slug: str
     where: { slug: params.slug },
     select: {
       name: true,
+      slug: true,
+      stripeSubscriptionStatus: true,
       flashDesigns: {
         where: { active: true },
         orderBy: { createdAt: "desc" },
@@ -40,6 +44,7 @@ export default async function FlashGalleryPage({ params }: { params: { slug: str
     },
   });
   if (!artist) notFound();
+  if (!acceptsClientBookings(artist)) return <NotTakingBookings artistName={artist.name} />;
 
   const designs = artist.flashDesigns.filter(isFlashBookable);
 

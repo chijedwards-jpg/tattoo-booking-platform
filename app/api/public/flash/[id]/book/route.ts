@@ -5,10 +5,11 @@ import { isFlashBookable } from "@/lib/flash";
 import { findOpenSlots } from "@/lib/slots";
 import { calculateDeposit } from "@/lib/pricingEngine";
 import { createGoogleCalendarEvent } from "@/lib/googleOAuth";
-import { sendBookingConfirmationEmail } from "@/lib/email";
+import { sendBookingConfirmationEmail, sendNewBookingToArtist } from "@/lib/email";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
-import { newClientToken, clientLink } from "@/lib/reminders";
+import { newClientToken, clientLink, appUrl } from "@/lib/reminders";
 import { bookWithArtistLock, SlotTakenError } from "@/lib/bookingLock";
+import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE } from "@/lib/subscriptionAccess";
 
 const BookingSchema = z.object({
   clientEmail: z.string().trim().email("Please enter a valid email").max(200),
@@ -53,6 +54,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     return NextResponse.json({ error: "This design is no longer available." }, { status: 409 });
   }
   const { artist } = design;
+  if (!acceptsClientBookings(artist)) {
+    return NextResponse.json({ error: NOT_TAKING_BOOKINGS_MESSAGE }, { status: 403 });
+  }
   const pricingConfig = artist.pricingConfig!;
 
   // Only a time the artist is really offering can be booked, which also
@@ -171,6 +175,20 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     });
   } catch (err) {
     console.error("Failed to send flash booking confirmation email:", err);
+  }
+
+  try {
+    await sendNewBookingToArtist({
+      to: artist.email,
+      client: { name: input.clientName, email: input.clientEmail },
+      title: `Flash: ${design.name}`,
+      startTime: slot.start,
+      timeZone,
+      depositAmount,
+      detailsUrl: `${appUrl()}/dashboard/submissions/${appointment.submissionId}`,
+    });
+  } catch (err) {
+    console.error("Failed to email artist about new flash booking:", err);
   }
 
   return NextResponse.json({

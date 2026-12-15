@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import IntakeFlow from "./IntakeFlow";
 import { isFlashBookable } from "@/lib/flash";
+import { acceptsClientBookings } from "@/lib/subscriptionAccess";
+import NotTakingBookings from "./NotTakingBookings";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +52,10 @@ export default async function ArtistIntakePage({
   // found rather than showing a form that can't actually be submitted.
   if (!artist || !artist.pricingConfig || !artist.bookingRules) {
     notFound();
+  }
+
+  if (!acceptsClientBookings(artist)) {
+    return <NotTakingBookings artistName={artist.name} />;
   }
 
   return (

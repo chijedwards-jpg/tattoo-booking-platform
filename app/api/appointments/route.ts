@@ -4,10 +4,11 @@ import { prisma } from "@/lib/db";
 import { BOOKABLE_STATUSES } from "@/lib/bookingStatus";
 import { calculateDeposit } from "@/lib/pricingEngine";
 import { fetchGoogleBusyIntervals, createGoogleCalendarEvent } from "@/lib/googleOAuth";
-import { sendBookingConfirmationEmail } from "@/lib/email";
+import { sendBookingConfirmationEmail, sendNewBookingToArtist } from "@/lib/email";
 import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
-import { newClientToken, clientLink } from "@/lib/reminders";
+import { newClientToken, clientLink, appUrl } from "@/lib/reminders";
 import { findOpenSlots } from "@/lib/slots";
+import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE } from "@/lib/subscriptionAccess";
 import { bookWithArtistLock, SlotTakenError } from "@/lib/bookingLock";
 
 class AlreadyBookedError extends Error {}
@@ -53,6 +54,9 @@ export async function POST(req: NextRequest) {
 
   if (!submission || !submission.artist.bookingRules || !submission.artist.pricingConfig) {
     return NextResponse.json({ error: "Submission not found" }, { status: 404 });
+  }
+  if (!acceptsClientBookings(submission.artist)) {
+    return NextResponse.json({ error: NOT_TAKING_BOOKINGS_MESSAGE }, { status: 403 });
   }
 
   if (type === "CONSULTATION") {
@@ -195,6 +199,20 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     console.error("Failed to send booking confirmation email:", err);
+  }
+
+  try {
+    await sendNewBookingToArtist({
+      to: submission.artist.email,
+      client: { name: submission.client.name, email: submission.client.email },
+      title: type === "CONSULTATION" ? "Consultation" : "Tattoo appointment",
+      startTime,
+      timeZone: submission.artist.timeZone ?? DEFAULT_TIME_ZONE,
+      depositAmount,
+      detailsUrl: `${appUrl()}/dashboard/submissions/${submission.id}`,
+    });
+  } catch (err) {
+    console.error("Failed to email artist about new booking:", err);
   }
 
   return NextResponse.json({ appointment });

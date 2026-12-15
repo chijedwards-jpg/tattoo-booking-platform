@@ -1,9 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Field, PrimaryButton, inputClass } from "../ui";
 
 export default function SignupPage() {
+  // The site's own address, filled in once the page is in the browser so the
+  // server render and the first browser render match.
+  const [host, setHost] = useState("");
+  useEffect(() => setHost(window.location.host), []);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [email, setEmail] = useState("");
@@ -64,7 +68,7 @@ export default function SignupPage() {
           </Field>
           <Field label="Booking page URL — letters, numbers, dashes only">
             <div className="flex items-center rounded-lg border border-line bg-paper px-3 py-2.5 text-sm text-grey focus-within:border-ink-red">
-              <span>yoursite.com/a/</span>
+              <span>{host}/a/</span>
               <input
                 value={slug}
                 onChange={(e) => setSlug(e.target.value.toLowerCase())}

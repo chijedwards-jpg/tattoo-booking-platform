@@ -68,6 +68,10 @@ export default function LoginPage() {
           <PrimaryButton type="submit" full disabled={submitting}>
             {submitting ? "Logging in…" : "Log in"}
           </PrimaryButton>
+
+          <a href="/forgot-password" className="text-center text-sm text-grey underline hover:text-ink">
+            Forgot your password?
+          </a>
         </div>
 
         <p className="mt-6 text-center text-sm text-grey">
