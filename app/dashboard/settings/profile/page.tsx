@@ -11,7 +11,7 @@ export default async function ProfileSettingsPage() {
 
   const artist = await prisma.artist.findUnique({
     where: { id: artistId },
-    select: { name: true, bio: true, location: true, slug: true },
+    select: { name: true, bio: true, location: true, slug: true, phone: true },
   });
   if (!artist) redirect("/login");
 

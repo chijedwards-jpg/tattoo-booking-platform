@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { analyzeInspirationImage } from "@/lib/aiAnalysis";
 import { calculateEstimate, decideRouting, calculateDeposit } from "@/lib/pricingEngine";
 import { sendSubmissionReceivedEmail, sendNewRequestToArtist } from "@/lib/email";
+import { newRequestArtistText, smsConsentUpdate, textArtist } from "@/lib/sms";
 import { appUrl } from "@/lib/reminders";
 import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE } from "@/lib/subscriptionAccess";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
@@ -26,6 +27,8 @@ const SubmissionSchema = z.object({
   // Empty strings from an untouched form field mean "not given".
   clientName: z.string().trim().max(100).optional().transform((s) => s || undefined),
   clientPhone: z.string().trim().max(30).optional().transform((s) => s || undefined),
+  // The "text me about my appointment" box. Missing from older pages.
+  textConsent: z.boolean().optional(),
 
   // data:image/jpeg;base64,... — sent straight from the browser's file input
   inspirationImageDataUrls: z
@@ -172,11 +175,16 @@ export async function POST(req: NextRequest) {
 
   const client = await prisma.client.upsert({
     where: { email: input.clientEmail },
-    update: { name: input.clientName, phone: input.clientPhone },
+    update: {
+      name: input.clientName,
+      phone: input.clientPhone,
+      ...smsConsentUpdate(input.clientPhone, input.textConsent),
+    },
     create: {
       email: input.clientEmail,
       name: input.clientName,
       phone: input.clientPhone,
+      ...smsConsentUpdate(input.clientPhone, input.textConsent),
     },
   });
 
@@ -242,6 +250,14 @@ export async function POST(req: NextRequest) {
     } catch (err) {
       console.error("Failed to email artist about new request:", err);
     }
+    await textArtist(
+      artist.phone,
+      newRequestArtistText({
+        clientName: client.name?.trim() || client.email,
+        needsConsultation: routing === "RED_CONSULTATION_REQUIRED",
+        link: `${appUrl()}/dashboard/submissions/${submission.id}`,
+      })
+    );
   }
 
   return NextResponse.json({
