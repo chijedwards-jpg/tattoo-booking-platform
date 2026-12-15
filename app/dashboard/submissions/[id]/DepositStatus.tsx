@@ -13,6 +13,7 @@ export default function DepositStatus({
   startTime,
   endTime,
   depositPaid,
+  paidByCard = false,
   depositAmount,
   confirmationStatus,
   confirmationNote,
@@ -26,6 +27,7 @@ export default function DepositStatus({
   startTime: string;
   endTime: string;
   depositPaid: boolean;
+  paidByCard?: boolean;
   depositAmount: number | null;
   confirmationStatus: keyof typeof CONFIRMATION_META;
   confirmationNote: string | null;
@@ -108,7 +110,7 @@ export default function DepositStatus({
       {type === "TATTOO" && (
         <div className="mt-4 flex items-center gap-3">
           <Badge tone={depositPaid ? "green" : "yellow"}>
-            {depositPaid ? "Deposit received" : "Deposit pending"}
+            {depositPaid ? (paidByCard ? "Deposit paid by card" : "Deposit received") : "Deposit pending"}
           </Badge>
           {depositAmount != null && <span className="text-sm text-grey">${depositAmount.toFixed(0)}</span>}
         </div>

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cardDepositsOn } from "@/lib/stripeConnect";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { isFlashBookable } from "@/lib/flash";
@@ -185,6 +186,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       depositAmount,
       depositInstructions: pricingConfig.depositInstructions,
       confirmUrl: clientLink(appointment.clientToken!),
+      payByCard: cardDepositsOn(artist),
       log: {
         artistId: artist.id,
         clientId: appointment.clientId,

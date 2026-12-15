@@ -109,6 +109,7 @@ export default async function SubmissionDetailPage(
           startTime={submission.appointment.startTime.toISOString()}
           endTime={submission.appointment.endTime.toISOString()}
           depositPaid={submission.appointment.depositPaid}
+          paidByCard={!!submission.appointment.depositPaymentIntentId}
           depositAmount={submission.appointment.depositAmount}
           confirmationStatus={submission.appointment.confirmationStatus}
           confirmationNote={submission.appointment.confirmationNote}

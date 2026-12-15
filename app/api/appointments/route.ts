@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cardDepositsOn } from "@/lib/stripeConnect";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { BOOKABLE_STATUSES } from "@/lib/bookingStatus";
@@ -191,6 +192,7 @@ export async function POST(req: NextRequest) {
       depositAmount,
       depositInstructions: submission.artist.pricingConfig.depositInstructions,
       confirmUrl: clientLink(appointment.clientToken!),
+      payByCard: cardDepositsOn(submission.artist),
       log: {
         artistId: submission.artistId,
         clientId: submission.clientId,
