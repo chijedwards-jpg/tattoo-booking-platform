@@ -2,9 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { isFlashBookable } from "@/lib/flash";
 import { findOpenSlots } from "@/lib/slots";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE } from "@/lib/subscriptionAccess";
 
-export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+  // Each lookup can ask Google Calendar for busy times, so keep a script
+  // from burning through the artist's Google quota.
+  if (!checkRateLimit(`flash-availability:${getClientIp(req)}`, 60, 60 * 1000)) {
+    return NextResponse.json({ error: "Too many tries. Please wait a bit." }, { status: 429 });
+  }
+
   const design = await prisma.flashDesign.findUnique({
     where: { id: params.id },
     select: {

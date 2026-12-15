@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { sendHealedCheckInEmail, sendReminderEmail, sendReviewRequestEmail } from "@/lib/email";
 import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
-import { healedCheckInText, reminderText, textClient } from "@/lib/sms";
+import { reminderText, textClient } from "@/lib/sms";
 import { cardLink, cardStatus, getOrCreateCard, getProgram, HEALED_CHECK_IN_WINDOW_MS } from "@/lib/loyalty";
 import {
   appUrl,
@@ -176,7 +176,8 @@ export async function GET(req: NextRequest) {
       if (claimed.count === 0) continue;
 
       // One message per client per run, and none for someone who's already
-      // booked their next visit.
+      // booked their next visit. Email only: clients agreed to texts about
+      // their appointments, and "book your next piece" is a sales message.
       if (notified.has(appt.clientId)) continue;
       notified.add(appt.clientId);
       const alreadyBooked = await prisma.appointment.count({
@@ -206,11 +207,6 @@ export async function GET(req: NextRequest) {
         failures++;
         console.error(`Failed to send healed-up check-in for appointment ${appt.id}:`, err);
       }
-      await textClient({
-        client: appt.client,
-        body: healedCheckInText({ artistName: appt.artist.name, bookingUrl }),
-        log,
-      });
     }
   }
 

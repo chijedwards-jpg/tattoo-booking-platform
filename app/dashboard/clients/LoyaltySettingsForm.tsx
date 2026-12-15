@@ -115,7 +115,7 @@ export function LoyaltySettingsForm({ initial }: { initial: LoyaltySettings }) {
           <div className="mt-6">
             <p className="text-sm font-medium text-ink">Healed-up check-in</p>
             <p className="mt-0.5 text-sm text-grey">
-              A friendly note after a tattoo saying they should be all healed up, with a link to book their next piece.
+              A friendly email after a tattoo saying they should be all healed up, with a link to book their next piece.
               Skipped for anyone who already has another appointment with you.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">

@@ -13,9 +13,16 @@ export async function GET(req: NextRequest) {
   if (!artistId) return NextResponse.redirect(new URL("/login", req.url));
   if (!sessionId) return NextResponse.redirect(new URL("/dashboard", req.url));
 
-  const checkoutSession = await getStripe().checkout.sessions.retrieve(sessionId, {
-    expand: ["subscription"],
-  });
+  let checkoutSession;
+  try {
+    checkoutSession = await getStripe().checkout.sessions.retrieve(sessionId, {
+      expand: ["subscription"],
+    });
+  } catch (err) {
+    // A made-up or stale session_id: nothing to confirm.
+    console.error("Stripe checkout session lookup failed:", err);
+    return NextResponse.redirect(new URL("/dashboard", req.url));
+  }
 
   if (checkoutSession.client_reference_id !== artistId) {
     return NextResponse.redirect(new URL("/dashboard", req.url));

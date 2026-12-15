@@ -1,6 +1,6 @@
 export const metadata = { title: "Privacy Policy" };
 
-const EFFECTIVE_DATE = "October 10, 2026";
+const EFFECTIVE_DATE = "December 15, 2026";
 const CONTACT_EMAIL = "chijedwards@gmail.com";
 
 export default function PrivacyPage() {
@@ -25,14 +25,17 @@ export default function PrivacyPage() {
             <p className="mt-2 font-medium">From Artists:</p>
             <p className="mt-1">
               Name, email, password (stored as a one-way hash, never in plain text), booking page
-              URL, bio, location, pricing and booking-rule settings, and — if you choose to
+              URL, bio, location, pricing and booking-rule settings, a mobile number if you add one
+              for booking alerts, and — if you choose to
               connect them — your Google Calendar OAuth tokens (encrypted at rest) and Stripe
               billing information.
             </p>
             <p className="mt-3 font-medium">From clients submitting a tattoo request:</p>
             <p className="mt-1">
-              Email address, tattoo description and placement, reference photos, and the
-              appointment time you book. Reference photos and descriptions are sent to a
+              Name, email address, mobile number (if you give one), whether you agreed to text
+              messages and when, tattoo description and placement, reference photos, and the
+              appointment time you book. If an Artist runs a loyalty card, we also keep which
+              friend invited you, if anyone, and the friends you invite. Reference photos and descriptions are sent to a
               third-party automated image-analysis service to generate a price estimate — see
               Section 3.
             </p>
@@ -42,8 +45,9 @@ export default function PrivacyPage() {
             <h2 className="font-display text-xl text-ink">2. How we use it</h2>
             <p className="mt-2">
               To operate the booking flow itself: generating price estimates, showing available
-              slots, sending confirmation emails, and giving Artists a dashboard to manage
-              submissions and appointments. We also use Artist contact info for billing and
+              slots, sending confirmation and reminder emails (and texts, if you agree to them),
+              running an Artist's loyalty card and the follow-up email they may send after a
+              tattoo, and giving Artists a dashboard to manage submissions and appointments. We also use Artist contact info for billing and
               account-related communication. We don't sell personal data, and we don't use client
               submission data (photos, descriptions) for anything beyond generating that client's
               own estimate.
@@ -72,32 +76,55 @@ export default function PrivacyPage() {
                 (submission confirmations, booking confirmations) on our behalf.
               </li>
               <li>
+                <span className="font-medium">Twilio</span> — sends text messages to clients who
+                agreed to them and to Artists who added a number for booking alerts.
+              </li>
+              <li>
                 <span className="font-medium">Neon</span> — hosts our Postgres database.
               </li>
             </ul>
           </section>
 
           <section>
-            <h2 className="font-display text-xl text-ink">4. Cookies</h2>
+            <h2 className="font-display text-xl text-ink">4. Text messages</h2>
+            <p className="mt-2">
+              Clients only get texts after ticking the box to receive them when they send a
+              request or book. Those texts are about your appointment with that Artist: a booking
+              confirmation and reminders, usually a few per booking. Artists who add a mobile
+              number get a text when a new request or booking comes in. Message and data rates may
+              apply. Reply STOP to any text to stop getting them, or HELP for help.
+            </p>
+            <p className="mt-2">
+              We use your mobile number only to send these texts. We don't sell, rent or share
+              mobile numbers or text-message consent with third parties or affiliates for their
+              marketing. The only company that receives your number is Twilio, which sends the
+              texts for us.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-display text-xl text-ink">5. Cookies</h2>
             <p className="mt-2">
               We use a single, necessary session cookie to keep Artists logged into their
               dashboard. It's signed to prevent tampering and isn't used for advertising or
               tracking. Clients submitting a tattoo request don't get an account or a login
-              cookie.
+              cookie. If you open a friend's invite link to an Artist's booking page, we also keep
+              a small cookie for up to 30 days that remembers whose invite it was, so your friend
+              can get credit on their loyalty card when you book.
             </p>
           </section>
 
           <section>
-            <h2 className="font-display text-xl text-ink">5. Data retention</h2>
+            <h2 className="font-display text-xl text-ink">6. Data retention</h2>
             <p className="mt-2">
               We keep account and submission data for as long as the account is active, plus a
               reasonable period afterward for records and legal compliance. You can request
-              deletion of your data — see Section 7.
+              deletion of your data — see Section 8.
             </p>
           </section>
 
           <section>
-            <h2 className="font-display text-xl text-ink">6. Security</h2>
+            <h2 className="font-display text-xl text-ink">7. Security</h2>
             <p className="mt-2">
               Passwords are hashed, never stored in plain text. Google Calendar refresh tokens
               are encrypted at rest. No system is perfectly secure, but we take reasonable steps
@@ -106,7 +133,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="font-display text-xl text-ink">7. Your rights</h2>
+            <h2 className="font-display text-xl text-ink">8. Your rights</h2>
             <p className="mt-2">
               You can ask us to access, correct, or delete the personal data we hold about you by
               emailing{" "}
@@ -119,7 +146,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="font-display text-xl text-ink">8. Children's privacy</h2>
+            <h2 className="font-display text-xl text-ink">9. Children's privacy</h2>
             <p className="mt-2">
               The Platform isn't directed at children, and tattoo services generally require
               clients to be adults (or have parental involvement, per local law and the Artist's
@@ -128,7 +155,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="font-display text-xl text-ink">9. Changes to this policy</h2>
+            <h2 className="font-display text-xl text-ink">10. Changes to this policy</h2>
             <p className="mt-2">
               We may update this policy from time to time. We'll post the updated version here
               with a new effective date.
@@ -136,7 +163,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="font-display text-xl text-ink">10. Contact</h2>
+            <h2 className="font-display text-xl text-ink">11. Contact</h2>
             <p className="mt-2">
               Questions about this policy? Email{" "}
               <a href={`mailto:${CONTACT_EMAIL}`} className="text-ink-red underline">
