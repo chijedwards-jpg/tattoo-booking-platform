@@ -5,7 +5,8 @@ import { findOpenSlots } from "@/lib/slots";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE } from "@/lib/subscriptionAccess";
 
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   // Each lookup can ask Google Calendar for busy times, so keep a script
   // from burning through the artist's Google quota.
   if (!checkRateLimit(`flash-availability:${getClientIp(req)}`, 60, 60 * 1000)) {

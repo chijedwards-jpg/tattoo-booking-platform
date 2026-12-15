@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, use } from "react";
 import { Calendar } from "lucide-react";
 import { SlotBooker, BookedConfirmation, type Slot } from "../../SlotBooker";
 import { Badge, Card } from "../../ui";
@@ -25,7 +25,8 @@ interface PublicSubmission {
   } | null;
 }
 
-export default function BookPage({ params }: { params: { id: string } }) {
+export default function BookPage(props: { params: Promise<{ id: string }> }) {
+  const params = use(props.params);
   const [submission, setSubmission] = useState<PublicSubmission | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [booked, setBooked] = useState<Slot | null>(null);

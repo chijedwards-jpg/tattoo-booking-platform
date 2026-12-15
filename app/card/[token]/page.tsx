@@ -11,7 +11,8 @@ export const dynamic = "force-dynamic";
 // engines and link previews.
 export const metadata: Metadata = { title: "Your loyalty card", robots: { index: false, follow: false } };
 
-export default async function LoyaltyCardPage({ params }: { params: { token: string } }) {
+export default async function LoyaltyCardPage(props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const card = await prisma.loyaltyCard.findUnique({
     where: { token: params.token },
     include: { artist: { select: { id: true, name: true, slug: true } }, client: { select: { name: true } } },

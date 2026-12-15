@@ -12,7 +12,8 @@ const ActionSchema = z.object({
 });
 
 /** Client confirms, or asks to reschedule, through the link in their email. */
-export async function POST(req: NextRequest, { params }: { params: { token: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   if (!checkRateLimit(`client-confirm:${getClientIp(req)}`, 20, 60 * 60 * 1000)) {
     return NextResponse.json({ error: "Too many tries. Please wait a bit." }, { status: 429 });
   }

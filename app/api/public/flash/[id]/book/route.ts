@@ -40,7 +40,8 @@ class AlreadyClaimedError extends Error {}
  * BOOKED submission so it appears in the dashboard with deposit tracking like
  * every other booking.
  */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!checkRateLimit(`flash-book:${getClientIp(req)}`, RATE_LIMIT, RATE_WINDOW_MS)) {
     return NextResponse.json(
       { error: "Too many requests. Please try again later." },

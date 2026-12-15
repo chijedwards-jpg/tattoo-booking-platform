@@ -5,8 +5,9 @@ import { imageResponse, PRIVATE_IMAGE_CACHE } from "@/lib/imageResponse";
 
 export async function GET(
   _req: NextRequest,
-  { params }: { params: { id: string; index: string } }
+  props: { params: Promise<{ id: string; index: string }> }
 ) {
+  const params = await props.params;
   const artistId = await getSessionArtistId();
   if (!artistId) {
     return NextResponse.json({ error: "Not logged in" }, { status: 401 });

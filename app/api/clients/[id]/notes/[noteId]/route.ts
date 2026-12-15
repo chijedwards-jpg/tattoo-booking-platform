@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSessionArtistId } from "@/lib/auth";
 
-export async function DELETE(_req: NextRequest, { params }: { params: { id: string; noteId: string } }) {
+export async function DELETE(
+  _req: NextRequest,
+  props: { params: Promise<{ id: string; noteId: string }> }
+) {
+  const params = await props.params;
   const artistId = await getSessionArtistId();
   if (!artistId) return NextResponse.json({ error: "Not logged in" }, { status: 401 });
 

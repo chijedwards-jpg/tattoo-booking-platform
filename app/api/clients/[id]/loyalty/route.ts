@@ -11,7 +11,8 @@ const Schema = z.object({ action: z.enum(["USE_REWARD", "UNDO_REWARD"]) });
  * The artist hands out a reward from a client's full card (or takes back
  * one marked by mistake).
  */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const artistId = await getSessionArtistId();
   if (!artistId) return NextResponse.json({ error: "Not logged in" }, { status: 401 });
   if (!(await artistHasClient(artistId, params.id))) {

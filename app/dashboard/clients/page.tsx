@@ -12,7 +12,8 @@ import { LoyaltySettingsForm } from "./LoyaltySettingsForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function ClientsPage({ searchParams }: { searchParams: { q?: string } }) {
+export default async function ClientsPage(props: { searchParams: Promise<{ q?: string }> }) {
+  const searchParams = await props.searchParams;
   const artistId = await getSessionArtistId();
   if (!artistId) redirect("/login");
 

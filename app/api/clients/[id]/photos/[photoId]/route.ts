@@ -4,7 +4,11 @@ import { getSessionArtistId } from "@/lib/auth";
 import { imageResponse, PRIVATE_IMAGE_CACHE } from "@/lib/imageResponse";
 
 /** Serves the photo itself — private to the artist who added it. */
-export async function GET(_req: NextRequest, { params }: { params: { id: string; photoId: string } }) {
+export async function GET(
+  _req: NextRequest,
+  props: { params: Promise<{ id: string; photoId: string }> }
+) {
+  const params = await props.params;
   const artistId = await getSessionArtistId();
   if (!artistId) return NextResponse.json({ error: "Not logged in" }, { status: 401 });
 
@@ -15,7 +19,11 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string;
   return imageResponse(photo?.imageDataUrl, PRIVATE_IMAGE_CACHE);
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: { id: string; photoId: string } }) {
+export async function DELETE(
+  _req: NextRequest,
+  props: { params: Promise<{ id: string; photoId: string }> }
+) {
+  const params = await props.params;
   const artistId = await getSessionArtistId();
   if (!artistId) return NextResponse.json({ error: "Not logged in" }, { status: 401 });
 

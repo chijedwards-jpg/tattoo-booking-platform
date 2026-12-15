@@ -10,10 +10,8 @@ import { acceptsClientBookings } from "@/lib/subscriptionAccess";
  * the emailed booking link). Only return fields safe to expose that way:
  * no client contact info, no other clients' data.
  */
-export async function GET(
-  _req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function GET(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const submission = await prisma.submission.findUnique({
     where: { id: params.id },
     select: {

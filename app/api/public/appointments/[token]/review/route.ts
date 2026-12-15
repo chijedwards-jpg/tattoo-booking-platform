@@ -9,7 +9,8 @@ const ReviewSchema = z.object({
 });
 
 /** Client leaves a review through the link in their review-request email. */
-export async function POST(req: NextRequest, { params }: { params: { token: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   if (!checkRateLimit(`client-review:${getClientIp(req)}`, 10, 60 * 60 * 1000)) {
     return NextResponse.json({ error: "Too many tries. Please wait a bit." }, { status: 429 });
   }
