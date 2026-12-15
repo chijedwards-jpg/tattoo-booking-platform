@@ -390,6 +390,19 @@ export async function sendApprovalEmail(params: {
 // a new booking, by opening the dashboard.
 // ---------------------------------------------------------------------------
 
+export async function sendPasswordResetEmail(params: { to: string; resetUrl: string }) {
+  const { to, resetUrl } = params;
+  await send({
+    to,
+    subject: "Reset your password",
+    html: `
+      <p>Someone asked to reset the password for your artist account. If it was you, pick a new one here:</p>
+      <p>${button(resetUrl, "Choose a new password")}</p>
+      <p style="color:#666;font-size:13px;">The link works once and expires in an hour. If you didn't ask for this, you can ignore this email and your password stays the same.</p>
+    `,
+  });
+}
+
 function clientDisplayName(client: { name?: string | null; email: string }): string {
   return client.name?.trim() || client.email;
 }

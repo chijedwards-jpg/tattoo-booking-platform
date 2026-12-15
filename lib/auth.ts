@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 const SESSION_COOKIE = "artist_session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
-function getSecret(): string {
+export function getSecret(): string {
   const secret = process.env.SESSION_SECRET;
   if (!secret) {
     throw new Error("SESSION_SECRET is not set in .env");
