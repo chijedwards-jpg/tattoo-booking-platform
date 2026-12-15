@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import type { Artist } from "@prisma/client";
 import { Card, Field, PrimaryButton, inputClass } from "../../ui";
 
-export function ProfileForm({ artist }: { artist: Pick<Artist, "name" | "bio" | "location" | "slug"> }) {
+export function ProfileForm({ artist }: { artist: Pick<Artist, "name" | "bio" | "location" | "slug" | "phone"> }) {
   const router = useRouter();
   const [name, setName] = useState(artist.name);
   const [bio, setBio] = useState(artist.bio ?? "");
   const [location, setLocation] = useState(artist.location ?? "");
+  const [phone, setPhone] = useState(artist.phone ?? "");
 
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -25,7 +26,7 @@ export function ProfileForm({ artist }: { artist: Pick<Artist, "name" | "bio" | 
       const res = await fetch("/api/settings/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, bio: bio || null, location: location || null }),
+        body: JSON.stringify({ name, bio: bio || null, location: location || null, phone: phone.trim() || null }),
       });
 
       if (!res.ok) {
@@ -66,6 +67,22 @@ export function ProfileForm({ artist }: { artist: Pick<Artist, "name" | "bio" | 
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               placeholder="e.g. Salt Lake City, UT"
+              className={inputClass()}
+            />
+          </Field>
+        </div>
+
+        <div className="mt-4">
+          <Field
+            label="Your cell for text alerts (optional)"
+            hint="We'll text you when a request needs your review and when someone books. Never shown to clients. Leave blank for no texts."
+          >
+            <input
+              type="tel"
+              autoComplete="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="e.g. (801) 555-0123"
               className={inputClass()}
             />
           </Field>

@@ -6,6 +6,9 @@
  * quietly, so the site works the same with or without a Twilio account.
  */
 
+import { prisma } from "./db";
+import type { MessageLogContext } from "./email";
+
 export function isSmsConfigured(): boolean {
   return Boolean(
     process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM_NUMBER
@@ -53,4 +56,143 @@ export async function sendSms({ to, body }: { to: string; body: string }): Promi
     throw new Error(`Twilio refused the text: ${data.message ?? res.status}`);
   }
   return { status: "SENT", id: data.sid };
+}
+
+// ---------------------------------------------------------------------------
+// The texts the site sends
+// ---------------------------------------------------------------------------
+
+/** "Tue, Dec 16 at 2:00 PM MST" in the artist's time zone. */
+export function formatTextTime(startTime: Date, timeZone: string): string {
+  const day = startTime.toLocaleDateString("en-US", { timeZone, weekday: "short", month: "short", day: "numeric" });
+  const time = startTime.toLocaleTimeString("en-US", {
+    timeZone,
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });
+  return `${day} at ${time}`;
+}
+
+const STOP_NOTE = "Reply STOP to stop texts.";
+
+export function bookingConfirmationText(p: {
+  artistName: string;
+  title: string;
+  startTime: Date;
+  timeZone: string;
+  link?: string;
+}): string {
+  return [
+    `You're booked with ${p.artistName}: ${p.title}, ${formatTextTime(p.startTime, p.timeZone)}.`,
+    p.link ? `Details: ${p.link}` : null,
+    STOP_NOTE,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+export function reminderText(p: {
+  artistName: string;
+  title: string;
+  startTime: Date;
+  timeZone: string;
+  link?: string;
+}): string {
+  return [
+    `Reminder: your ${p.title.toLowerCase()} with ${p.artistName} is ${formatTextTime(p.startTime, p.timeZone)}.`,
+    p.link ? `Details: ${p.link}` : null,
+    STOP_NOTE,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+export function newRequestArtistText(p: {
+  clientName: string;
+  needsConsultation: boolean;
+  link: string;
+}): string {
+  return `New tattoo request from ${p.clientName} ${p.needsConsultation ? "needs a consultation" : "needs your review"}: ${p.link}`;
+}
+
+export function newBookingArtistText(p: {
+  clientName: string;
+  title: string;
+  startTime: Date;
+  timeZone: string;
+  link: string;
+}): string {
+  return `New booking: ${p.clientName}, ${p.title}, ${formatTextTime(p.startTime, p.timeZone)}. ${p.link}`;
+}
+
+/**
+ * Texts a client, but only one who ticked the box agreeing to texts and gave
+ * a usable number. Never throws: a failed text must not break a booking.
+ * Sent and failed texts land in the client's message history.
+ */
+export async function textClient(p: {
+  client: { phone: string | null; smsConsent: boolean };
+  body: string;
+  log: MessageLogContext;
+}): Promise<void> {
+  if (!p.client.smsConsent || !p.client.phone || !isSmsConfigured()) return;
+  try {
+    const result = await sendSms({ to: p.client.phone, body: p.body });
+    if (result.status === "SENT") await logText(p.log, p.client.phone, p.body, "SENT");
+  } catch (err) {
+    console.error("Failed to text client:", err);
+    await logText(p.log, p.client.phone, p.body, "FAILED", err instanceof Error ? err.message : String(err));
+  }
+}
+
+/** Texts an artist who added a phone number in settings. Never throws. */
+export async function textArtist(phone: string | null | undefined, body: string): Promise<void> {
+  if (!phone || !isSmsConfigured()) return;
+  try {
+    await sendSms({ to: phone, body });
+  } catch (err) {
+    console.error("Failed to text artist:", err);
+  }
+}
+
+async function logText(
+  log: MessageLogContext,
+  to: string,
+  body: string,
+  status: "SENT" | "FAILED",
+  error?: string
+) {
+  try {
+    await prisma.messageLog.create({
+      data: {
+        artistId: log.artistId,
+        clientId: log.clientId,
+        appointmentId: log.appointmentId ?? null,
+        kind: log.kind,
+        channel: "SMS",
+        to,
+        subject: body.slice(0, 300),
+        status,
+        error: error?.slice(0, 500) ?? null,
+      },
+    });
+  } catch (err) {
+    console.error("Failed to record text history:", err);
+  }
+}
+
+/**
+ * What to save on the client for the "text me" box. Leaves consent alone
+ * when the form didn't send the box at all (an older page still open in
+ * someone's browser), and only counts a yes that came with a usable number.
+ */
+export function smsConsentUpdate(
+  phone: string | undefined,
+  textConsent: boolean | undefined,
+  now = new Date()
+): { smsConsent?: boolean; smsConsentAt?: Date | null } {
+  if (textConsent === undefined) return {};
+  if (textConsent && normalizePhone(phone)) return { smsConsent: true, smsConsentAt: now };
+  return { smsConsent: false, smsConsentAt: null };
 }

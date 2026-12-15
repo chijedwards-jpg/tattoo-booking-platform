@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { sendReminderEmail, sendReviewRequestEmail } from "@/lib/email";
 import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
+import { reminderText, textClient } from "@/lib/sms";
 import {
   calendarDaysUntil,
   clientLink,
@@ -90,6 +91,18 @@ export async function GET(req: NextRequest) {
       failures++;
       console.error(`Failed to send reminder for appointment ${appt.id}:`, err);
     }
+    // Clients who agreed to texts also get the reminder by text.
+    await textClient({
+      client: appt.client,
+      body: reminderText({
+        artistName: appt.artist.name,
+        title: appt.type === "CONSULTATION" ? "Consultation" : "Tattoo appointment",
+        startTime: appt.startTime,
+        timeZone,
+        link: clientLink(token),
+      }),
+      log: { artistId: appt.artistId, clientId: appt.clientId, appointmentId: appt.id, kind: "REMINDER" },
+    });
   }
 
   // -- Review requests -----------------------------------------------------

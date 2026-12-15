@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Calendar, ChevronLeft, Clock, MapPin } from "lucide-react";
 import { BookedConfirmation, type Slot } from "../../../../SlotBooker";
 import { Chip, inputClass } from "../../../../ui";
+import { TextOptIn } from "../../../../TextOptIn";
 import { PLACEMENTS, type Placement } from "@/lib/placements";
 import { formatFlashDuration } from "@/lib/flash";
 
@@ -24,6 +25,8 @@ export function FlashBooking({
   const [placement, setPlacement] = useState<Placement | null>(null);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [textConsent, setTextConsent] = useState(false);
   const [booking, setBooking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [booked, setBooked] = useState<{
@@ -53,7 +56,14 @@ export function FlashBooking({
       const res = await fetch(`/api/public/flash/${design.id}/book`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clientEmail: email.trim(), clientName: name.trim(), placement, startTime: slot.start }),
+        body: JSON.stringify({
+          clientEmail: email.trim(),
+          clientName: name.trim(),
+          clientPhone: phone.trim() || undefined,
+          textConsent: textConsent && phone.trim().length > 0,
+          placement,
+          startTime: slot.start,
+        }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -142,6 +152,28 @@ export function FlashBooking({
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@email.com"
                     className={`mt-1 ${inputClass()}`}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="flash-phone" className="font-mono text-xs uppercase tracking-wide text-grey">
+                    Phone <span className="normal-case tracking-normal">(optional)</span>
+                  </label>
+                  <input
+                    id="flash-phone"
+                    type="tel"
+                    autoComplete="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    maxLength={30}
+                    placeholder="So your artist can reach you"
+                    className={`mt-1 ${inputClass()}`}
+                  />
+                  <TextOptIn
+                    artistName={artistName}
+                    checked={textConsent}
+                    onChange={setTextConsent}
+                    disabled={phone.trim().length === 0}
                   />
                 </div>
 

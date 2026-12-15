@@ -7,6 +7,7 @@ import {
 
 export type PublicReview = { id: string; rating: number; comment: string | null; name: string | null };
 import { SlotBooker, BookedConfirmation, type Slot } from "../../SlotBooker";
+import { TextOptIn } from "../../TextOptIn";
 import { PLACEMENTS, type Placement } from "@/lib/placements";
 import { fileToUploadDataUrl, MAX_UPLOAD_DATA_URL_LENGTH } from "@/lib/files";
 import { Badge, PrimaryButton, GhostButton, Chip, Card, StepDots } from "../../ui";
@@ -66,6 +67,7 @@ export default function IntakeFlow({
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [textConsent, setTextConsent] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -91,6 +93,7 @@ export default function IntakeFlow({
           clientEmail: email.trim(),
           clientName: name.trim() || undefined,
           clientPhone: phone.trim() || undefined,
+          textConsent: textConsent && phone.trim().length > 0,
           inspirationImageDataUrls: dataUrls,
           placement,
           sizePreset: sizePreset ?? undefined,
@@ -203,6 +206,9 @@ export default function IntakeFlow({
               setName={setName}
               phone={phone}
               setPhone={setPhone}
+              textConsent={textConsent}
+              setTextConsent={setTextConsent}
+              artistName={artistName}
               preview={photos[0]?.preview ?? null}
               photoCount={photos.length}
               placement={placement}
@@ -588,6 +594,9 @@ function DetailsStep({
   setName,
   phone,
   setPhone,
+  textConsent,
+  setTextConsent,
+  artistName,
   preview,
   photoCount,
   placement,
@@ -604,6 +613,9 @@ function DetailsStep({
   setName: (s: string) => void;
   phone: string;
   setPhone: (s: string) => void;
+  textConsent: boolean;
+  setTextConsent: (v: boolean) => void;
+  artistName: string;
   preview: string | null;
   photoCount: number;
   placement: Placement | null;
@@ -666,6 +678,12 @@ function DetailsStep({
           maxLength={30}
           placeholder="So your artist can reach you"
           className="mt-1 w-full rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink outline-none placeholder:text-grey/60 focus:border-ink-red"
+        />
+        <TextOptIn
+          artistName={artistName}
+          checked={textConsent}
+          onChange={setTextConsent}
+          disabled={phone.trim().length === 0}
         />
       </div>
 

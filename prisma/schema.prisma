@@ -24,6 +24,10 @@ model Artist {
   profilePhoto String?
   location     String?
 
+  // Where the artist wants a text about new requests and bookings, stored as
+  // +15551234567. Null means no texts.
+  phone String?
+
   // IANA zone ("America/Denver") that weekly availability hours are written
   // in. Null only for accounts that predate this field and haven't opened
   // the dashboard since, which fills it in from their browser.
@@ -255,6 +259,11 @@ model Client {
   phone     String?
   name      String?
   createdAt DateTime @default(now())
+
+  // The client ticked "text me about my appointment" on their latest request
+  // or booking. Only then do they get texts; smsConsentAt is when.
+  smsConsent   Boolean   @default(false)
+  smsConsentAt DateTime?
 
   submissions  Submission[]
   appointments Appointment[]

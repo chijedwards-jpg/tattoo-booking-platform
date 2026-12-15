@@ -6,6 +6,13 @@ import { findOpenSlots } from "@/lib/slots";
 import { calculateDeposit } from "@/lib/pricingEngine";
 import { createGoogleCalendarEvent } from "@/lib/googleOAuth";
 import { sendBookingConfirmationEmail, sendNewBookingToArtist } from "@/lib/email";
+import {
+  bookingConfirmationText,
+  newBookingArtistText,
+  smsConsentUpdate,
+  textArtist,
+  textClient,
+} from "@/lib/sms";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { newClientToken, clientLink, appUrl } from "@/lib/reminders";
 import { bookWithArtistLock, SlotTakenError } from "@/lib/bookingLock";
@@ -15,6 +22,7 @@ const BookingSchema = z.object({
   clientEmail: z.string().trim().email("Please enter a valid email").max(200),
   clientName: z.string().trim().max(100).optional().transform((s) => s || undefined),
   clientPhone: z.string().trim().max(30).optional().transform((s) => s || undefined),
+  textConsent: z.boolean().optional(),
   placement: z.string().min(1).max(40),
   startTime: z.string(),
 });
@@ -95,8 +103,17 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
       const client = await tx.client.upsert({
         where: { email: input.clientEmail },
-        update: { name: input.clientName, phone: input.clientPhone },
-        create: { email: input.clientEmail, name: input.clientName, phone: input.clientPhone },
+        update: {
+          name: input.clientName,
+          phone: input.clientPhone,
+          ...smsConsentUpdate(input.clientPhone, input.textConsent),
+        },
+        create: {
+          email: input.clientEmail,
+          name: input.clientName,
+          phone: input.clientPhone,
+          ...smsConsentUpdate(input.clientPhone, input.textConsent),
+        },
       });
 
       const submission = await tx.submission.create({
@@ -190,6 +207,38 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   } catch (err) {
     console.error("Failed to email artist about new flash booking:", err);
   }
+
+  const bookedClient = await prisma.client
+    .findUnique({ where: { id: appointment.clientId }, select: { phone: true, smsConsent: true } })
+    .catch(() => null);
+  if (bookedClient) {
+    await textClient({
+      client: bookedClient,
+      body: bookingConfirmationText({
+        artistName: artist.name,
+        title: `Flash tattoo (${design.name})`,
+        startTime: slot.start,
+        timeZone,
+        link: clientLink(appointment.clientToken!),
+      }),
+      log: {
+        artistId: artist.id,
+        clientId: appointment.clientId,
+        appointmentId: appointment.id,
+        kind: "BOOKING_CONFIRMATION",
+      },
+    });
+  }
+  await textArtist(
+    artist.phone,
+    newBookingArtistText({
+      clientName: input.clientName || input.clientEmail,
+      title: `Flash: ${design.name}`,
+      startTime: slot.start,
+      timeZone,
+      link: `${appUrl()}/dashboard/submissions/${appointment.submissionId}`,
+    })
+  );
 
   return NextResponse.json({
     slot: { start: slot.start.toISOString(), end: slot.end.toISOString(), timeZone },

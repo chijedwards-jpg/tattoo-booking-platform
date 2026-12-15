@@ -5,6 +5,7 @@ import { BOOKABLE_STATUSES } from "@/lib/bookingStatus";
 import { calculateDeposit } from "@/lib/pricingEngine";
 import { fetchGoogleBusyIntervals, createGoogleCalendarEvent } from "@/lib/googleOAuth";
 import { sendBookingConfirmationEmail, sendNewBookingToArtist } from "@/lib/email";
+import { bookingConfirmationText, newBookingArtistText, textArtist, textClient } from "@/lib/sms";
 import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
 import { newClientToken, clientLink, appUrl } from "@/lib/reminders";
 import { findOpenSlots } from "@/lib/slots";
@@ -214,6 +215,34 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("Failed to email artist about new booking:", err);
   }
+
+  const artistTimeZone = submission.artist.timeZone ?? DEFAULT_TIME_ZONE;
+  await textClient({
+    client: submission.client,
+    body: bookingConfirmationText({
+      artistName: submission.artist.name,
+      title: type === "CONSULTATION" ? "Consultation" : "Tattoo appointment",
+      startTime,
+      timeZone: artistTimeZone,
+      link: clientLink(appointment.clientToken!),
+    }),
+    log: {
+      artistId: submission.artistId,
+      clientId: submission.clientId,
+      appointmentId: appointment.id,
+      kind: "BOOKING_CONFIRMATION",
+    },
+  });
+  await textArtist(
+    submission.artist.phone,
+    newBookingArtistText({
+      clientName: submission.client.name?.trim() || submission.client.email,
+      title: type === "CONSULTATION" ? "Consultation" : "Tattoo appointment",
+      startTime,
+      timeZone: artistTimeZone,
+      link: `${appUrl()}/dashboard/submissions/${submission.id}`,
+    })
+  );
 
   return NextResponse.json({ appointment });
 }
