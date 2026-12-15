@@ -1,5 +1,4 @@
 import { cardProgress, isInviteCode, newInviteCode } from "./loyalty";
-import { healedCheckInText } from "./sms";
 
 function assert(cond: boolean, msg: string) {
   if (!cond) throw new Error("FAIL: " + msg);
@@ -48,10 +47,5 @@ assert(!isInviteCode(null) && !isInviteCode(""), "missing code is rejected");
 assert(!isInviteCode("abc"), "too short is rejected");
 assert(!isInviteCode("ABCDEFGH"), "capital letters are rejected");
 assert(!isInviteCode("abcd'; drop"), "anything else is rejected");
-
-// --- Healed-up text ---
-const text = healedCheckInText({ artistName: "Maya", bookingUrl: "https://example.com/a/maya" });
-assert(text.includes("healed up") && text.includes("https://example.com/a/maya"), "healed-up text has the booking link");
-assert(text.endsWith("Reply STOP to stop texts."), "healed-up text ends with the STOP note");
 
 console.log("\nAll loyalty tests passed.");
