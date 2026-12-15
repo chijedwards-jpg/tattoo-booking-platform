@@ -9,7 +9,9 @@ import { artistHasClient } from "@/lib/clients";
 import { CONFIRMATION_META } from "@/lib/confirmationMeta";
 import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
 import { placementLabel } from "@/lib/placements";
-import { ClientNotes, ClientPhotos, PrivateRating, ReviewVisibility } from "./ClientProfileParts";
+import { ClientNotes, ClientPhotos, LoyaltyActions, PrivateRating, ReviewVisibility } from "./ClientProfileParts";
+import { cardLink, cardStatus, getOrCreateCard, getProgram } from "@/lib/loyalty";
+import { Stamps } from "../../../Stamps";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +31,7 @@ const MESSAGE_KIND: Record<string, string> = {
   CONSULTATION_REQUIRED: "Consultation needed",
   REQUEST_DECLINED: "Request declined",
   APPOINTMENT_CANCELLED: "Appointment cancelled",
+  HEALED_CHECK_IN: "Healed-up check-in",
 };
 
 export default async function ClientProfilePage({ params }: { params: { id: string } }) {
@@ -82,6 +85,16 @@ export default async function ClientProfilePage({ params }: { params: { id: stri
     });
   const now = new Date();
   const myRating = client.ratings[0] ?? null;
+
+  const program = await getProgram(artistId);
+  const card = program.enabled ? await getOrCreateCard(artistId, client.id) : null;
+  const loyalty = card ? await cardStatus(card, program, now) : null;
+  const invitedBy = card?.invitedById
+    ? await prisma.loyaltyCard.findUnique({
+        where: { id: card.invitedById },
+        select: { client: { select: { id: true, name: true, email: true } } },
+      })
+    : null;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -149,6 +162,64 @@ export default async function ClientProfilePage({ params }: { params: { id: stri
           </div>
         )}
       </Section>
+
+      {/* Loyalty card */}
+      {card && loyalty && (
+        <Section title="Loyalty card" hint={`${loyalty.perReward} stamps for ${program.reward.toLowerCase()}.`}>
+          <Card>
+            <div className="flex flex-wrap items-center gap-4">
+              <Stamps filled={loyalty.filled} total={loyalty.perReward} />
+              {loyalty.rewardsReady > 0 ? (
+                <Badge tone="green">{loyalty.rewardsReady > 1 ? `${loyalty.rewardsReady} rewards ready` : "Reward ready"}</Badge>
+              ) : (
+                <span className="text-sm text-grey">
+                  {loyalty.toGo} {loyalty.toGo === 1 ? "stamp" : "stamps"} to go
+                </span>
+              )}
+            </div>
+            <p className="mt-3 text-xs text-grey">
+              {loyalty.tattoos} finished {loyalty.tattoos === 1 ? "tattoo" : "tattoos"}
+              {program.friendStamps &&
+                ` · ${loyalty.friends.filter((f) => f.tattooDone).length} ${
+                  loyalty.friends.filter((f) => f.tattooDone).length === 1 ? "friend" : "friends"
+                } brought in`}
+              {card.rewardsUsed > 0 &&
+                ` · ${card.rewardsUsed} ${card.rewardsUsed === 1 ? "reward" : "rewards"} given${
+                  card.lastRewardUsedAt ? `, last on ${fmt(card.lastRewardUsedAt, false)}` : ""
+                }`}
+            </p>
+            {loyalty.friends.length > 0 && (
+              <div className="mt-3 text-sm text-ink">
+                <p className="font-mono text-[11px] uppercase tracking-wide text-grey">Friends they invited</p>
+                <ul className="mt-1 flex flex-col gap-1">
+                  {loyalty.friends.map((f) => (
+                    <li key={f.clientId} className="flex items-center gap-2">
+                      <Link href={`/dashboard/clients/${f.clientId}`} className="hover:underline">
+                        {f.name}
+                      </Link>
+                      <span className="text-xs text-grey">{f.tattooDone ? "tattooed" : "not tattooed yet"}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {invitedBy && (
+              <p className="mt-3 text-xs text-grey">
+                Invited by{" "}
+                <Link href={`/dashboard/clients/${invitedBy.client.id}`} className="text-ink hover:underline">
+                  {invitedBy.client.name || invitedBy.client.email}
+                </Link>
+              </p>
+            )}
+            <LoyaltyActions
+              clientId={client.id}
+              rewardsReady={loyalty.rewardsReady}
+              rewardsUsed={card.rewardsUsed}
+              cardUrl={cardLink(card.token)}
+            />
+          </Card>
+        </Section>
+      )}
 
       {/* Notes */}
       <Section title="Notes" hint="Only you can see these.">
@@ -249,7 +320,7 @@ export default async function ClientProfilePage({ params }: { params: { id: stri
       </Section>
 
       {/* Messages */}
-      <Section title="Messages sent" hint="Every email this app has sent this client.">
+      <Section title="Messages sent" hint="Every email and text this app has sent this client.">
         {client.messageLogs.length === 0 ? (
           <Empty>Nothing sent yet.</Empty>
         ) : (

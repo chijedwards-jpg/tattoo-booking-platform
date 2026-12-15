@@ -71,6 +71,11 @@ model Artist {
   // real bookings there as events, and is the calendar embedded on the
   // dashboard. There's no separate app-only calendar.
   googleCalendarConnection GoogleCalendarConnection?
+
+  // Loyalty punch card + healed-up check-in settings (1:1), and the cards
+  // their clients hold.
+  loyaltyProgram LoyaltyProgram?
+  loyaltyCards   LoyaltyCard[]
 }
 
 // Past-work images an artist shows off on their public booking page —
@@ -272,6 +277,7 @@ model Client {
   ratings      ClientRating[]
   reviews      Review[]
   messageLogs  MessageLog[]
+  loyaltyCards LoyaltyCard[]
 
   @@unique([email])
 }
@@ -377,6 +383,7 @@ enum MessageKind {
   CONSULTATION_REQUIRED
   REQUEST_DECLINED
   APPOINTMENT_CANCELLED
+  HEALED_CHECK_IN
 }
 
 enum MessageStatus {
@@ -490,6 +497,9 @@ model Appointment {
   // Which BookingRules.reminderDaysBefore entries were already sent.
   remindersSentDays  Int[]              @default([])
   reviewRequestedAt  DateTime?
+  // When the "you should be healed, ready for your next piece?" message
+  // went out (or was skipped because they'd already booked again).
+  healedCheckInAt    DateTime?
 
   review      Review?
   messageLogs MessageLog[]
@@ -511,4 +521,62 @@ enum AppointmentStatus {
   COMPLETED
   CANCELLED
   NO_SHOW
+}
+
+// ---------------------------------------------------------------------------
+// LOYALTY (punch card, friend invites, healed-up check-in)
+// ---------------------------------------------------------------------------
+
+// One per artist. Everything starts off, so nothing changes for an artist
+// until they turn it on from their Clients page.
+model LoyaltyProgram {
+  id       String @id @default(cuid())
+  artist   Artist @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  artistId String @unique
+
+  // The punch card: a stamp for every finished tattoo, and a reward once
+  // the card is full.
+  enabled         Boolean @default(false)
+  stampsForReward Int     @default(5)
+  reward          String  @default("A free flash piece")
+  // A friend who books through a client's invite link earns that client a
+  // stamp once the friend's first tattoo is done.
+  friendStamps    Boolean @default(true)
+
+  // Weeks after a tattoo to send "you should be healed up, ready for your
+  // next piece?" by email (and text, for clients who agreed to texts).
+  // Null = off. Works whether or not the punch card is on.
+  healedCheckInWeeks Int?
+
+  updatedAt DateTime @updatedAt
+}
+
+// A client's card with one artist. Stamps aren't stored: they're counted
+// from finished tattoos and friends' finished tattoos, so a cancelled or
+// no-show appointment can never leave a stamp behind.
+model LoyaltyCard {
+  id       String @id @default(cuid())
+  artist   Artist @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  artistId String
+  client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId String
+
+  // Secret token in the client's card link (/card/[token]); they have no login.
+  token      String @unique
+  // Short code in the invite link the client shares with friends.
+  inviteCode String @unique
+
+  // The card whose invite link brought this client in, if any.
+  invitedBy   LoyaltyCard?  @relation("Invites", fields: [invitedById], references: [id], onDelete: SetNull)
+  invitedById String?
+  invited     LoyaltyCard[] @relation("Invites")
+
+  // Rewards the artist has handed out on this card.
+  rewardsUsed      Int       @default(0)
+  lastRewardUsedAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@unique([artistId, clientId])
+  @@index([invitedById])
 }

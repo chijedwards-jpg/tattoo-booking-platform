@@ -8,6 +8,7 @@ import { newRequestArtistText, smsConsentUpdate, textArtist } from "@/lib/sms";
 import { appUrl } from "@/lib/reminders";
 import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE } from "@/lib/subscriptionAccess";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { INVITE_COOKIE, recordInvite } from "@/lib/loyalty";
 
 // ~8MB of actual image data, base64-encoded (base64 runs ~4/3 the size of
 // the original bytes) — generous for a phone photo, but bounds how much a
@@ -187,6 +188,10 @@ export async function POST(req: NextRequest) {
       ...smsConsentUpdate(input.clientPhone, input.textConsent),
     },
   });
+
+  // A friend who came in through a client's invite link earns that client a
+  // stamp once this friend's first tattoo is done.
+  await recordInvite({ artistId: artist.id, clientId: client.id, code: req.cookies.get(INVITE_COOKIE)?.value });
 
   // --- Save submission ------------------------------------------------------
 

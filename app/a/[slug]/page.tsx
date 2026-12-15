@@ -5,6 +5,8 @@ import IntakeFlow from "./IntakeFlow";
 import { isFlashBookable } from "@/lib/flash";
 import { acceptsClientBookings } from "@/lib/subscriptionAccess";
 import NotTakingBookings from "./NotTakingBookings";
+import RememberInvite from "./RememberInvite";
+import { isInviteCode } from "@/lib/loyalty";
 
 export const dynamic = "force-dynamic";
 
@@ -25,9 +27,12 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 
 export default async function ArtistIntakePage({
   params,
+  searchParams,
 }: {
   params: { slug: string };
+  searchParams: { invite?: string };
 }) {
+  const invite = isInviteCode(searchParams.invite) ? searchParams.invite : null;
   const artist = await prisma.artist.findUnique({
     where: { slug: params.slug },
     include: {
@@ -59,19 +64,22 @@ export default async function ArtistIntakePage({
   }
 
   return (
-    <IntakeFlow
-      artistSlug={artist.slug}
-      artistName={artist.name}
-      artistBio={artist.bio}
-      portfolioImages={artist.portfolioImages.map((i) => `/api/public/portfolio/${i.id}/image`)}
-      hasFlash={artist.flashDesigns.some(isFlashBookable)}
-      reviews={artist.reviews.map((r) => ({
-        id: r.id,
-        rating: r.rating,
-        comment: r.comment,
-        // First name only — a public page shouldn't carry a client's full name.
-        name: r.client.name?.trim().split(/\s+/)[0] || null,
-      }))}
-    />
+    <>
+      {invite && <RememberInvite code={invite} />}
+      <IntakeFlow
+        artistSlug={artist.slug}
+        artistName={artist.name}
+        artistBio={artist.bio}
+        portfolioImages={artist.portfolioImages.map((i) => `/api/public/portfolio/${i.id}/image`)}
+        hasFlash={artist.flashDesigns.some(isFlashBookable)}
+        reviews={artist.reviews.map((r) => ({
+          id: r.id,
+          rating: r.rating,
+          comment: r.comment,
+          // First name only — a public page shouldn't carry a client's full name.
+          name: r.client.name?.trim().split(/\s+/)[0] || null,
+        }))}
+      />
+    </>
   );
 }

@@ -6,6 +6,9 @@ import { Star } from "lucide-react";
 import { Badge } from "../../ui";
 import { CONFIRMATION_META } from "@/lib/confirmationMeta";
 import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
+import { cardSummaries, getProgram } from "@/lib/loyalty";
+import { Stamps } from "../../Stamps";
+import { LoyaltySettingsForm } from "./LoyaltySettingsForm";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +49,9 @@ export default async function ClientsPage({ searchParams }: { searchParams: { q?
     },
   });
 
+  const program = await getProgram(artistId);
+  const stamps = program.enabled ? await cardSummaries(artistId, clients.map((c) => c.id), program, now) : null;
+
   const rows = clients
     .map((c) => {
       const next = c.appointments.find((a) => a.status === "SCHEDULED" && a.startTime > now) ?? null;
@@ -69,6 +75,10 @@ export default async function ClientsPage({ searchParams }: { searchParams: { q?
     <div>
       <h1 className="font-display text-3xl text-ink">Clients</h1>
       <p className="mt-1 text-sm text-grey">Everyone who has sent you a request or booked with you.</p>
+
+      <div className="mt-6">
+        <LoyaltySettingsForm initial={program} />
+      </div>
 
       <form className="mt-6" action="/dashboard/clients">
         <input
@@ -106,6 +116,15 @@ export default async function ClientsPage({ searchParams }: { searchParams: { q?
                 {visits} {visits === 1 ? "visit" : "visits"}
               </p>
             </div>
+            {stamps?.get(client.id) && (
+              <div className="flex items-center gap-2" title="Loyalty card">
+                {stamps.get(client.id)!.rewardsReady > 0 ? (
+                  <Badge tone="green">Reward ready</Badge>
+                ) : (
+                  <Stamps size="sm" filled={stamps.get(client.id)!.filled} total={stamps.get(client.id)!.perReward} />
+                )}
+              </div>
+            )}
             {next ? (
               <div className="flex items-center gap-2">
                 <span className="text-xs text-grey">

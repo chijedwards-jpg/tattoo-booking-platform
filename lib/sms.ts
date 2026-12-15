@@ -108,6 +108,13 @@ export function reminderText(p: {
     .join(" ");
 }
 
+export function healedCheckInText(p: { artistName: string; bookingUrl: string }): string {
+  return [
+    `You should be all healed up by now! Ready for your next piece with ${p.artistName}? Book here: ${p.bookingUrl}`,
+    STOP_NOTE,
+  ].join(" ");
+}
+
 export function newRequestArtistText(p: {
   clientName: string;
   needsConsultation: boolean;

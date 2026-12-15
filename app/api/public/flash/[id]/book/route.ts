@@ -17,6 +17,7 @@ import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { newClientToken, clientLink, appUrl } from "@/lib/reminders";
 import { bookWithArtistLock, SlotTakenError } from "@/lib/bookingLock";
 import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE } from "@/lib/subscriptionAccess";
+import { INVITE_COOKIE, recordInvite } from "@/lib/loyalty";
 
 const BookingSchema = z.object({
   clientEmail: z.string().trim().email("Please enter a valid email").max(200),
@@ -207,6 +208,12 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   } catch (err) {
     console.error("Failed to email artist about new flash booking:", err);
   }
+
+  await recordInvite({
+    artistId: artist.id,
+    clientId: appointment.clientId,
+    code: req.cookies.get(INVITE_COOKIE)?.value,
+  });
 
   const bookedClient = await prisma.client
     .findUnique({ where: { id: appointment.clientId }, select: { phone: true, smsConsent: true } })
