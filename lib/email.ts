@@ -138,13 +138,13 @@ export async function sendSubmissionReceivedEmail(params: {
     log,
     subject: `${artistName} received your tattoo request`,
     html: `
-      <p>Thanks for your tattoo request to ${artistName}.</p>
+      <p>Thanks for your tattoo request to ${escapeHtml(artistName)}.</p>
       ${
         hasRange
           ? `<p>Estimated price: <strong>$${priceLow!.toFixed(0)}&ndash;$${priceHigh!.toFixed(0)}</strong></p>`
           : ""
       }
-      <p>${STATUS_COPY[status](artistName)}</p>
+      <p>${STATUS_COPY[status](escapeHtml(artistName))}</p>
     `,
   });
 }
@@ -180,7 +180,7 @@ export async function sendBookingConfirmationEmail(params: {
     type === "TATTOO" && depositAmount != null && depositAmount > 0
       ? `
         <p><strong>Deposit due: $${depositAmount.toFixed(0)}</strong></p>
-        <p>${depositInstructions || "Your artist will follow up with payment details."}</p>
+        <p>${depositInstructions ? escapeHtml(depositInstructions) : "Your artist will follow up with payment details."}</p>
         <p style="color:#666;font-size:13px;">Your slot is held, but not confirmed until the artist marks your deposit as received.</p>
       `
       : "";
@@ -190,10 +190,10 @@ export async function sendBookingConfirmationEmail(params: {
     log,
     subject: `You're booked with ${artistName}`,
     html: `
-      <p>You're booked for a ${label} with ${artistName}.</p>
+      <p>You're booked for a ${label} with ${escapeHtml(artistName)}.</p>
       <p><strong>${fmtDateTime(startTime, timeZone)}</strong></p>
       <p>${button(confirmUrl, "Confirm I'll be there")}</p>
-      <p style="color:#666;font-size:13px;">Can't make it? <a href="${confirmUrl}">Let ${artistName} know you need to reschedule</a>.</p>
+      <p style="color:#666;font-size:13px;">Can't make it? <a href="${confirmUrl}">Let ${escapeHtml(artistName)} know you need to reschedule</a>.</p>
       <p><a href="${calendarUrl}">Add to Google Calendar</a></p>
       ${depositBlock}
     `,
@@ -223,7 +223,7 @@ export async function sendReminderEmail(params: {
   const when = daysUntil <= 0 ? "today" : daysUntil === 1 ? "tomorrow" : `in ${daysUntil} days`;
 
   const confirmBlock = confirmed
-    ? `<p>You've confirmed. See you then! Need to change it? <a href="${confirmUrl}">Let ${artistName} know</a>.</p>`
+    ? `<p>You've confirmed. See you then! Need to change it? <a href="${confirmUrl}">Let ${escapeHtml(artistName)} know</a>.</p>`
     : `
       <p>${button(confirmUrl, "Confirm I'll be there")}</p>
       <p style="color:#666;font-size:13px;">Can't make it? <a href="${confirmUrl}">Ask to reschedule</a>.</p>
@@ -240,7 +240,7 @@ export async function sendReminderEmail(params: {
     log,
     subject: `Reminder: your ${label} with ${artistName} is ${when}`,
     html: `
-      <p>Your ${label} with ${artistName} is ${when}:</p>
+      <p>Your ${label} with ${escapeHtml(artistName)} is ${when}:</p>
       <p><strong>${fmtDateTime(startTime, timeZone)}</strong></p>
       ${confirmBlock}
       ${depositBlock}
@@ -264,9 +264,9 @@ export async function sendReviewRequestEmail(params: {
     log,
     subject: `How was your tattoo with ${artistName}?`,
     html: `
-      <p>Thanks for getting tattooed with ${artistName}! How did it go?</p>
+      <p>Thanks for getting tattooed with ${escapeHtml(artistName)}! How did it go?</p>
       <p>${button(reviewUrl, "Leave a quick review")}</p>
-      <p style="color:#666;font-size:13px;">It takes under a minute and helps ${artistName} a lot.</p>
+      <p style="color:#666;font-size:13px;">It takes under a minute and helps ${escapeHtml(artistName)} a lot.</p>
     `,
   });
 }
@@ -315,7 +315,7 @@ export async function sendConsultationRequiredEmail(params: {
     log,
     subject: `${artistName} would like a quick consultation first`,
     html: `
-      <p>${artistName} looked at your tattoo request and would like a short consultation before giving you a price.</p>
+      <p>${escapeHtml(artistName)} looked at your tattoo request and would like a short consultation before giving you a price.</p>
       <p>${button(bookingUrl, "Book a consultation")}</p>
     `,
   });
@@ -328,7 +328,7 @@ export async function sendRequestDeclinedEmail(params: { to: string; artistName:
     log,
     subject: `An update on your tattoo request to ${artistName}`,
     html: `
-      <p>Thanks for your interest. Unfortunately ${artistName} isn't able to take on this tattoo request.</p>
+      <p>Thanks for your interest. Unfortunately ${escapeHtml(artistName)} isn't able to take on this tattoo request.</p>
       <p style="color:#666;font-size:13px;">You're welcome to send a different idea any time.</p>
     `,
   });
@@ -350,7 +350,7 @@ export async function sendAppointmentCancelledEmail(params: {
     log,
     subject: `Your ${label} with ${artistName} was cancelled`,
     html: `
-      <p>Your ${label} with ${artistName} on <strong>${fmtDateTime(startTime, timeZone)}</strong> has been cancelled.</p>
+      <p>Your ${label} with ${escapeHtml(artistName)} on <strong>${fmtDateTime(startTime, timeZone)}</strong> has been cancelled.</p>
       <p>You can pick a new time whenever you're ready:</p>
       <p>${button(rebookUrl, "Pick a new time")}</p>
     `,
@@ -405,7 +405,7 @@ export async function sendApprovalEmail(params: {
     log,
     subject: `${artistName} approved your tattoo estimate`,
     html: `
-      <p>Good news — ${artistName} reviewed your tattoo request and approved an estimate of <strong>$${priceLow.toFixed(0)}&ndash;$${priceHigh.toFixed(0)}</strong>.</p>
+      <p>Good news — ${escapeHtml(artistName)} reviewed your tattoo request and approved an estimate of <strong>$${priceLow.toFixed(0)}&ndash;$${priceHigh.toFixed(0)}</strong>.</p>
       <p><a href="${bookingUrl}">Pick a time to book your appointment</a>.</p>
     `,
   });

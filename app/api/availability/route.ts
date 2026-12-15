@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { findOpenSlots } from "@/lib/slots";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE } from "@/lib/subscriptionAccess";
 
 export async function GET(req: NextRequest) {
+  // Each lookup can ask Google Calendar for busy times, so keep a script
+  // from burning through the artist's Google quota.
+  if (!checkRateLimit(`availability:${getClientIp(req)}`, 60, 60 * 1000)) {
+    return NextResponse.json({ error: "Too many tries. Please wait a bit." }, { status: 429 });
+  }
+
   const submissionId = req.nextUrl.searchParams.get("submissionId");
   const type = req.nextUrl.searchParams.get("type") === "consultation" ? "CONSULTATION" : "TATTOO";
 
