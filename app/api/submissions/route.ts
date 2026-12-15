@@ -3,7 +3,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { analyzeInspirationImage } from "@/lib/aiAnalysis";
 import { calculateEstimate, decideRouting, calculateDeposit } from "@/lib/pricingEngine";
-import { sendSubmissionReceivedEmail } from "@/lib/email";
+import { sendSubmissionReceivedEmail, sendNewRequestToArtist } from "@/lib/email";
+import { appUrl } from "@/lib/reminders";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
 // ~8MB of actual image data, base64-encoded (base64 runs ~4/3 the size of
@@ -218,6 +219,24 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     console.error("Failed to send submission-received email:", err);
+  }
+
+  // GREEN requests reach the artist as a booking (see /api/appointments);
+  // these two need the artist to know now.
+  if (routing === "YELLOW_ARTIST_REVIEW" || routing === "RED_CONSULTATION_REQUIRED") {
+    try {
+      await sendNewRequestToArtist({
+        to: artist.email,
+        client: { name: client.name, email: client.email },
+        status: routing,
+        priceLow: estimate.priceLow,
+        priceHigh: estimate.priceHigh,
+        placement: input.placement,
+        requestUrl: `${appUrl()}/dashboard/submissions/${submission.id}`,
+      });
+    } catch (err) {
+      console.error("Failed to email artist about new request:", err);
+    }
   }
 
   return NextResponse.json({

@@ -5,9 +5,9 @@ import { isFlashBookable } from "@/lib/flash";
 import { findOpenSlots } from "@/lib/slots";
 import { calculateDeposit } from "@/lib/pricingEngine";
 import { createGoogleCalendarEvent } from "@/lib/googleOAuth";
-import { sendBookingConfirmationEmail } from "@/lib/email";
+import { sendBookingConfirmationEmail, sendNewBookingToArtist } from "@/lib/email";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
-import { newClientToken, clientLink } from "@/lib/reminders";
+import { newClientToken, clientLink, appUrl } from "@/lib/reminders";
 import { bookWithArtistLock, SlotTakenError } from "@/lib/bookingLock";
 
 const BookingSchema = z.object({
@@ -171,6 +171,20 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     });
   } catch (err) {
     console.error("Failed to send flash booking confirmation email:", err);
+  }
+
+  try {
+    await sendNewBookingToArtist({
+      to: artist.email,
+      client: { name: input.clientName, email: input.clientEmail },
+      title: `Flash: ${design.name}`,
+      startTime: slot.start,
+      timeZone,
+      depositAmount,
+      detailsUrl: `${appUrl()}/dashboard/submissions/${appointment.submissionId}`,
+    });
+  } catch (err) {
+    console.error("Failed to email artist about new flash booking:", err);
   }
 
   return NextResponse.json({

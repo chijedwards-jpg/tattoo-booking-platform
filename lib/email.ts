@@ -383,3 +383,72 @@ export async function sendApprovalEmail(params: {
     `,
   });
 }
+
+// ---------------------------------------------------------------------------
+// Artist notifications — the artist's side of the same events. Without
+// these an artist only finds out about a request that's waiting on them, or
+// a new booking, by opening the dashboard.
+// ---------------------------------------------------------------------------
+
+function clientDisplayName(client: { name?: string | null; email: string }): string {
+  return client.name?.trim() || client.email;
+}
+
+export async function sendNewRequestToArtist(params: {
+  to: string;
+  client: { name?: string | null; email: string };
+  status: "YELLOW_ARTIST_REVIEW" | "RED_CONSULTATION_REQUIRED";
+  priceLow?: number | null;
+  priceHigh?: number | null;
+  placement?: string | null;
+  requestUrl: string;
+}) {
+  const { to, client, status, priceLow, priceHigh, placement, requestUrl } = params;
+  const who = clientDisplayName(client);
+  const needsReview = status === "YELLOW_ARTIST_REVIEW";
+  const hasRange = priceLow != null && priceHigh != null;
+
+  await send({
+    to,
+    subject: needsReview
+      ? `New tattoo request from ${who} needs your review`
+      : `New tattoo request from ${who} needs a consultation`,
+    html: `
+      <p>${escapeHtml(who)} sent you a tattoo request${placement ? ` (${escapeHtml(placement)})` : ""}.</p>
+      ${hasRange ? `<p>Estimate: <strong>$${priceLow!.toFixed(0)}&ndash;$${priceHigh!.toFixed(0)}</strong></p>` : ""}
+      <p>${
+        needsReview
+          ? "It's waiting on you: approve the price, change it, or decline. The client can't book until you do."
+          : "It was sent to a consultation, and the client can book one now. You can also change the decision."
+      }</p>
+      <p>${button(requestUrl, needsReview ? "Review the request" : "Open the request")}</p>
+    `,
+  });
+}
+
+export async function sendNewBookingToArtist(params: {
+  to: string;
+  client: { name?: string | null; email: string };
+  title: string;
+  startTime: Date;
+  timeZone: string;
+  depositAmount?: number | null;
+  detailsUrl: string;
+}) {
+  const { to, client, title, startTime, timeZone, depositAmount, detailsUrl } = params;
+  const when = fmtDateTime(startTime, timeZone);
+  await send({
+    to,
+    subject: `New booking: ${title} on ${when}`,
+    html: `
+      <p>${escapeHtml(clientDisplayName(client))} booked with you: ${escapeHtml(title)}.</p>
+      <p><strong>${when}</strong></p>
+      ${
+        depositAmount != null && depositAmount > 0
+          ? `<p>Deposit: $${depositAmount.toFixed(0)}. Mark it received from the booking page once it arrives.</p>`
+          : ""
+      }
+      <p>${button(detailsUrl, "Open the booking")}</p>
+    `,
+  });
+}
