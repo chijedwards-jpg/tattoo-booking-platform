@@ -19,6 +19,7 @@ const NAV = [
   { href: "/dashboard/settings/rules", label: "Booking Rules", Icon: ShieldAlert },
   { href: "/dashboard/settings/availability", label: "Availability", Icon: CalendarClock },
   { href: "/dashboard/settings/profile", label: "Profile", Icon: SettingsIcon },
+  { href: "/dashboard/settings/instagram", label: "Instagram", Icon: MessageCircle },
   { href: "/dashboard/settings/portfolio", label: "Portfolio", Icon: Images },
   { href: "/dashboard/settings/billing", label: "Billing", Icon: CreditCard },
 ];
