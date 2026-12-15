@@ -144,6 +144,10 @@ model ArtistClient {
   clientId String
 
   source    String   @default("IMPORT")
+  // The name and phone from the artist's own file. Client rows are shared
+  // between artists, so these stay here and are shown only to this artist.
+  name      String?
+  phone     String?
   createdAt DateTime @default(now())
 
   @@unique([artistId, clientId])

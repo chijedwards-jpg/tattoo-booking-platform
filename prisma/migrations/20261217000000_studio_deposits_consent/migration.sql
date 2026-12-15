@@ -42,6 +42,8 @@ CREATE TABLE "ArtistClient" (
     "artistId" TEXT NOT NULL,
     "clientId" TEXT NOT NULL,
     "source" TEXT NOT NULL DEFAULT 'IMPORT',
+    "name" TEXT,
+    "phone" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "ArtistClient_pkey" PRIMARY KEY ("id")

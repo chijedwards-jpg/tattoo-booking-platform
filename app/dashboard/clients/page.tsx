@@ -9,6 +9,8 @@ import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
 import { cardSummaries, getProgram } from "@/lib/loyalty";
 import { Stamps } from "../../Stamps";
 import { LoyaltySettingsForm } from "./LoyaltySettingsForm";
+import { ImportClients } from "./ImportClients";
+import { clientContactFor } from "@/lib/clients";
 
 export const dynamic = "force-dynamic";
 
@@ -24,15 +26,33 @@ export default async function ClientsPage(props: { searchParams: Promise<{ q?: s
 
   const clients = await prisma.client.findMany({
     where: {
-      OR: [{ submissions: { some: { artistId } } }, { appointments: { some: { artistId } } }],
+      OR: [
+        { submissions: { some: { artistId } } },
+        { appointments: { some: { artistId } } },
+        { artistLinks: { some: { artistId } } },
+      ],
       ...(q
         ? {
             AND: [
               {
                 OR: [
                   { email: { contains: q, mode: "insensitive" } },
-                  { name: { contains: q, mode: "insensitive" } },
-                  { phone: { contains: q } },
+                  // The shared name and phone only count once the client has
+                  // dealt with this artist; imported ones use the artist's file.
+                  {
+                    AND: [
+                      { OR: [{ submissions: { some: { artistId } } }, { appointments: { some: { artistId } } }] },
+                      { OR: [{ name: { contains: q, mode: "insensitive" } }, { phone: { contains: q } }] },
+                    ],
+                  },
+                  {
+                    artistLinks: {
+                      some: {
+                        artistId,
+                        OR: [{ name: { contains: q, mode: "insensitive" } }, { phone: { contains: q } }],
+                      },
+                    },
+                  },
                 ],
               },
             ],
@@ -47,6 +67,7 @@ export default async function ClientsPage(props: { searchParams: Promise<{ q?: s
       },
       submissions: { where: { artistId }, select: { createdAt: true } },
       ratings: { where: { artistId }, select: { rating: true } },
+      artistLinks: { where: { artistId }, select: { name: true, phone: true } },
     },
   });
 
@@ -62,7 +83,9 @@ export default async function ClientsPage(props: { searchParams: Promise<{ q?: s
         ...c.submissions.map((s) => s.createdAt.getTime()),
         0
       );
-      return { client: c, next, visits, lastActivity, rating: c.ratings[0]?.rating ?? null };
+      const own = c.appointments.length > 0 || c.submissions.length > 0;
+      const contact = clientContactFor(c, c.artistLinks[0], own);
+      return { client: c, displayName: contact.name, next, visits, lastActivity, rating: c.ratings[0]?.rating ?? null };
     })
     // Upcoming appointments first (soonest first), then most recent activity.
     .sort((a, b) => {
@@ -75,7 +98,11 @@ export default async function ClientsPage(props: { searchParams: Promise<{ q?: s
   return (
     <div>
       <h1 className="font-display text-3xl text-ink">Clients</h1>
-      <p className="mt-1 text-sm text-grey">Everyone who has sent you a request or booked with you.</p>
+      <p className="mt-1 text-sm text-grey">Everyone who has sent you a request, booked with you, or you imported.</p>
+
+      <div className="mt-4">
+        <ImportClients />
+      </div>
 
       <div className="mt-6">
         <LoyaltySettingsForm initial={program} />
@@ -97,7 +124,7 @@ export default async function ClientsPage(props: { searchParams: Promise<{ q?: s
           </div>
         )}
 
-        {rows.map(({ client, next, visits, rating }) => (
+        {rows.map(({ client, displayName, next, visits, rating }) => (
           <Link
             key={client.id}
             href={`/dashboard/clients/${client.id}`}
@@ -105,7 +132,7 @@ export default async function ClientsPage(props: { searchParams: Promise<{ q?: s
           >
             <div className="min-w-[12rem] flex-1">
               <div className="flex items-center gap-2">
-                <span className="truncate text-sm font-medium text-ink">{client.name || client.email}</span>
+                <span className="truncate text-sm font-medium text-ink">{displayName || client.email}</span>
                 {rating != null && (
                   <span className="flex items-center gap-0.5 text-xs text-ochre">
                     <Star size={12} className="fill-ochre" /> {rating}
@@ -113,7 +140,7 @@ export default async function ClientsPage(props: { searchParams: Promise<{ q?: s
                 )}
               </div>
               <p className="mt-1 truncate text-xs text-grey">
-                {client.name ? `${client.email} · ` : ""}
+                {displayName ? `${client.email} · ` : ""}
                 {visits} {visits === 1 ? "visit" : "visits"}
               </p>
             </div>

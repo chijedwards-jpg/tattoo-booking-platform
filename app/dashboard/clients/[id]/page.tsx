@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronLeft, Mail, Phone, Star } from "lucide-react";
 import { Badge, Card } from "../../../ui";
 import { STATUS_META } from "../../statusMeta";
-import { artistHasClient } from "@/lib/clients";
+import { artistHasClient, clientContactFor } from "@/lib/clients";
 import { CONFIRMATION_META } from "@/lib/confirmationMeta";
 import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
 import { placementLabel } from "@/lib/placements";
@@ -69,6 +69,7 @@ export default async function ClientProfilePage(props: { params: Promise<{ id: s
         ratings: { where: { artistId } },
         reviews: { where: { artistId }, orderBy: { createdAt: "desc" } },
         messageLogs: { where: { artistId }, orderBy: { createdAt: "desc" }, take: 50 },
+        artistLinks: { where: { artistId }, select: { name: true, phone: true } },
       },
     }),
   ]);
@@ -86,6 +87,11 @@ export default async function ClientProfilePage(props: { params: Promise<{ id: s
     });
   const now = new Date();
   const myRating = client.ratings[0] ?? null;
+  const contact = clientContactFor(
+    client,
+    client.artistLinks[0],
+    client.appointments.length > 0 || client.submissions.length > 0
+  );
 
   const program = await getProgram(artistId);
   const card = program.enabled ? await getOrCreateCard(artistId, client.id) : null;
@@ -103,14 +109,14 @@ export default async function ClientProfilePage(props: { params: Promise<{ id: s
         <ChevronLeft size={15} /> All clients
       </Link>
 
-      <h1 className="mt-4 font-display text-3xl text-ink">{client.name || client.email}</h1>
+      <h1 className="mt-4 font-display text-3xl text-ink">{contact.name || client.email}</h1>
       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-grey">
         <a href={`mailto:${client.email}`} className="flex items-center gap-1.5 hover:text-ink">
           <Mail size={14} /> {client.email}
         </a>
-        {client.phone && (
-          <a href={`tel:${client.phone}`} className="flex items-center gap-1.5 hover:text-ink">
-            <Phone size={14} /> {client.phone}
+        {contact.phone && (
+          <a href={`tel:${contact.phone}`} className="flex items-center gap-1.5 hover:text-ink">
+            <Phone size={14} /> {contact.phone}
           </a>
         )}
         <span>Client since {fmt(client.createdAt, false)}</span>
