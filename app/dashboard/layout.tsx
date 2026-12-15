@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { getSessionArtistId } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { hasActiveSubscriptionAccess } from "@/lib/stripe";
+import { effectiveSubscriptionStatus, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 import { SubscribeButton } from "./SubscribeButton";
 import { TimeZoneAutoDetect } from "./TimeZoneAutoDetect";
 import DashboardNav from "./DashboardNav";
@@ -12,12 +13,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const artistId = await getSessionArtistId();
   if (!artistId) redirect("/login");
 
-  const artist = await prisma.artist.findUnique({ where: { id: artistId } });
+  const artist = await prisma.artist.findUnique({ where: { id: artistId }, include: { studio: STUDIO_COVER_SELECT } });
   if (!artist) redirect("/login");
 
   // No active or trialing subscription — don't render any dashboard content
   // (including children, which assume a usable account), just the paywall.
-  if (!hasActiveSubscriptionAccess(artist.stripeSubscriptionStatus)) {
+  // A studio member is let in on the studio owner's plan.
+  if (!hasActiveSubscriptionAccess(effectiveSubscriptionStatus(artist))) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-paper px-6 text-ink">
         <div className="w-full max-w-sm text-center">

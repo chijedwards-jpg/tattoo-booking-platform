@@ -16,7 +16,7 @@ import {
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { newClientToken, clientLink, appUrl } from "@/lib/reminders";
 import { bookWithArtistLock, SlotTakenError } from "@/lib/bookingLock";
-import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE } from "@/lib/subscriptionAccess";
+import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 import { INVITE_COOKIE, recordInvite } from "@/lib/loyalty";
 
 const BookingSchema = z.object({
@@ -58,7 +58,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
 
   const design = await prisma.flashDesign.findUnique({
     where: { id: params.id },
-    include: { artist: { include: { availability: true, pricingConfig: true } } },
+    include: { artist: { include: { availability: true, pricingConfig: true, studio: STUDIO_COVER_SELECT } } },
   });
   if (!design || !design.artist.pricingConfig || !isFlashBookable(design)) {
     return NextResponse.json({ error: "This design is no longer available." }, { status: 409 });

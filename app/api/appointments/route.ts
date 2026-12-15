@@ -9,7 +9,7 @@ import { bookingConfirmationText, newBookingArtistText, textArtist, textClient }
 import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
 import { newClientToken, clientLink, appUrl } from "@/lib/reminders";
 import { findOpenSlots } from "@/lib/slots";
-import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE } from "@/lib/subscriptionAccess";
+import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 import { bookWithArtistLock, SlotTakenError } from "@/lib/bookingLock";
 
 class AlreadyBookedError extends Error {}
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     where: { id: submissionId },
     include: {
       client: true,
-      artist: { include: { bookingRules: true, pricingConfig: true, availability: true } },
+      artist: { include: { bookingRules: true, pricingConfig: true, availability: true, studio: STUDIO_COVER_SELECT } },
     },
   });
 

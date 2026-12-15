@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { findOpenSlots } from "@/lib/slots";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
-import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE } from "@/lib/subscriptionAccess";
+import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 
 export async function GET(req: NextRequest) {
   // Each lookup can ask Google Calendar for busy times, so keep a script
@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
 
   const submission = await prisma.submission.findUnique({
     where: { id: submissionId },
-    include: { artist: { include: { availability: true, bookingRules: true } } },
+    include: { artist: { include: { availability: true, bookingRules: true, studio: STUDIO_COVER_SELECT } } },
   });
 
   if (!submission || !submission.artist.bookingRules) {

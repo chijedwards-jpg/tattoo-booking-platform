@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Field, PrimaryButton, inputClass } from "../ui";
+import { currentJoinNext } from "@/lib/joinRedirect";
 
 export default function SignupPage() {
   // The site's own address, filled in once the page is in the browser so the
@@ -34,6 +35,14 @@ export default function SignupPage() {
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error ?? "Something went wrong.");
+      }
+
+      // Joining a studio: the studio owner's plan covers them, so they skip
+      // starting a plan of their own.
+      const joinNext = currentJoinNext();
+      if (joinNext) {
+        window.location.href = joinNext;
+        return;
       }
 
       // Account exists now, but isn't usable until a subscription (even a

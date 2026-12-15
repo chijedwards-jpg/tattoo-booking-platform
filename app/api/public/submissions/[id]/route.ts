@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { BOOKABLE_STATUSES } from "@/lib/bookingStatus";
 import { calculateDeposit } from "@/lib/pricingEngine";
-import { acceptsClientBookings } from "@/lib/subscriptionAccess";
+import { acceptsClientBookings, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 
 /**
  * Unauthenticated lookup used by the /book/[id] page — clients don't have
@@ -30,6 +30,7 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
           pricingConfig: true,
           slug: true,
           stripeSubscriptionStatus: true,
+          studio: STUDIO_COVER_SELECT,
           bookingRules: { select: { requireApprovalForAll: true } },
         },
       },

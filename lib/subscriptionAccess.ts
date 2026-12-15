@@ -18,10 +18,42 @@ const OPEN_STATUSES = new Set(["trialing", "active", "past_due"]);
 export const NOT_TAKING_BOOKINGS_MESSAGE =
   "This artist isn't taking requests online right now. Please reach out to them directly.";
 
+/** What a studio member's row needs loaded for the checks below. */
+export const STUDIO_COVER_SELECT = {
+  select: { owner: { select: { stripeSubscriptionStatus: true } } },
+} as const;
+
+type StudioCover = { owner: { stripeSubscriptionStatus: string | null } } | null | undefined;
+
+// Better statuses first. A studio member counts as having whichever is
+// better: their own plan, or the studio owner's, which covers them.
+const STATUS_RANK = ["active", "trialing", "past_due"];
+
+function rank(status: string | null | undefined): number {
+  const i = status ? STATUS_RANK.indexOf(status) : -1;
+  return i === -1 ? STATUS_RANK.length : i;
+}
+
+/**
+ * The subscription status that counts for an artist: their own, or their
+ * studio owner's when that's better (the owner's plan pays for everyone in
+ * the studio). With no studio loaded it's simply their own.
+ */
+export function effectiveSubscriptionStatus(artist: {
+  stripeSubscriptionStatus: string | null;
+  studio?: StudioCover;
+}): string | null {
+  const own = artist.stripeSubscriptionStatus;
+  const owner = artist.studio?.owner.stripeSubscriptionStatus ?? null;
+  return rank(owner) < rank(own) ? owner : own;
+}
+
 export function acceptsClientBookings(artist: {
   slug: string;
   stripeSubscriptionStatus: string | null;
+  studio?: StudioCover;
 }): boolean {
   if (ALWAYS_OPEN_SLUGS.has(artist.slug)) return true;
-  return artist.stripeSubscriptionStatus != null && OPEN_STATUSES.has(artist.stripeSubscriptionStatus);
+  const status = effectiveSubscriptionStatus(artist);
+  return status != null && OPEN_STATUSES.has(status);
 }

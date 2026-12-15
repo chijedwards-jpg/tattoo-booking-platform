@@ -6,7 +6,7 @@ import { calculateEstimate, decideRouting, calculateDeposit } from "@/lib/pricin
 import { sendSubmissionReceivedEmail, sendNewRequestToArtist } from "@/lib/email";
 import { newRequestArtistText, smsConsentUpdate, textArtist } from "@/lib/sms";
 import { appUrl } from "@/lib/reminders";
-import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE } from "@/lib/subscriptionAccess";
+import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { INVITE_COOKIE, recordInvite } from "@/lib/loyalty";
 
@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
 
   const artist = await prisma.artist.findUnique({
     where: { slug: input.artistSlug },
-    include: { pricingConfig: true, bookingRules: true, styles: true, restrictions: true },
+    include: { pricingConfig: true, bookingRules: true, styles: true, restrictions: true, studio: STUDIO_COVER_SELECT },
   });
 
   if (!artist || !artist.pricingConfig || !artist.bookingRules) {

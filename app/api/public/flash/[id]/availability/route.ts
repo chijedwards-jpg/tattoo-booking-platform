@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { isFlashBookable } from "@/lib/flash";
 import { findOpenSlots } from "@/lib/slots";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
-import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE } from "@/lib/subscriptionAccess";
+import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 
 export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
@@ -20,7 +20,9 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
       oneOff: true,
       claimedAt: true,
       durationMins: true,
-      artist: { select: { id: true, slug: true, stripeSubscriptionStatus: true, timeZone: true, availability: true } },
+      artist: {
+        select: { id: true, slug: true, stripeSubscriptionStatus: true, studio: STUDIO_COVER_SELECT, timeZone: true, availability: true },
+      },
     },
   });
   if (!design || !isFlashBookable(design)) {
