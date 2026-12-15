@@ -15,6 +15,7 @@ interface PublicSubmission {
   priceLow: number | null;
   priceHigh: number | null;
   bookable: boolean;
+  artistOpen: boolean;
   deposit: { amount: number; instructions: string | null } | null;
   appointment: {
     startTime: string;
@@ -146,6 +147,19 @@ export default function BookPage({ params }: { params: { id: string } }) {
         <div className="mt-6">
           <SlotBooker submissionId={submission.id} type="CONSULTATION" onBooked={setBooked} />
         </div>
+      </Shell>
+    );
+  }
+
+  if (!submission.artistOpen && !submission.appointment) {
+    return (
+      <Shell>
+        <h1 className="font-display text-3xl leading-tight text-ink">
+          Not taking bookings online
+        </h1>
+        <p className="mt-2 text-sm text-grey">
+          This artist isn't taking requests online right now. Please reach out to them directly.
+        </p>
       </Shell>
     );
   }

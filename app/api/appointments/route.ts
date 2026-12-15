@@ -8,6 +8,7 @@ import { sendBookingConfirmationEmail, sendNewBookingToArtist } from "@/lib/emai
 import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
 import { newClientToken, clientLink, appUrl } from "@/lib/reminders";
 import { findOpenSlots } from "@/lib/slots";
+import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE } from "@/lib/subscriptionAccess";
 import { bookWithArtistLock, SlotTakenError } from "@/lib/bookingLock";
 
 class AlreadyBookedError extends Error {}
@@ -53,6 +54,9 @@ export async function POST(req: NextRequest) {
 
   if (!submission || !submission.artist.bookingRules || !submission.artist.pricingConfig) {
     return NextResponse.json({ error: "Submission not found" }, { status: 404 });
+  }
+  if (!acceptsClientBookings(submission.artist)) {
+    return NextResponse.json({ error: NOT_TAKING_BOOKINGS_MESSAGE }, { status: 403 });
   }
 
   if (type === "CONSULTATION") {

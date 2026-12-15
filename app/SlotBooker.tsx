@@ -38,6 +38,7 @@ export function SlotBooker({
     fetch(`/api/availability?submissionId=${submissionId}&type=${typeParam}`)
       .then((res) => res.json())
       .then((data) => {
+        if (data.error) setError(data.error);
         setTimeZone(data.timeZone);
         setSlots(data.slots ?? []);
       })

@@ -5,6 +5,7 @@ import { analyzeInspirationImage } from "@/lib/aiAnalysis";
 import { calculateEstimate, decideRouting, calculateDeposit } from "@/lib/pricingEngine";
 import { sendSubmissionReceivedEmail, sendNewRequestToArtist } from "@/lib/email";
 import { appUrl } from "@/lib/reminders";
+import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE } from "@/lib/subscriptionAccess";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
 // ~8MB of actual image data, base64-encoded (base64 runs ~4/3 the size of
@@ -82,6 +83,10 @@ export async function POST(req: NextRequest) {
       { error: "Artist not found or not fully configured" },
       { status: 404 }
     );
+  }
+  // Checked before the image analysis, which costs money per call.
+  if (!acceptsClientBookings(artist)) {
+    return NextResponse.json({ error: NOT_TAKING_BOOKINGS_MESSAGE }, { status: 403 });
   }
 
   // --- Parse the data URL into base64 + media type ------------------------
