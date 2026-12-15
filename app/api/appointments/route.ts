@@ -192,6 +192,9 @@ export async function POST(req: NextRequest) {
       depositAmount,
       depositInstructions: submission.artist.pricingConfig.depositInstructions,
       confirmUrl: clientLink(appointment.clientToken!),
+      consentUrl: (await prisma.consentForm.findFirst({ where: { artistId: submission.artistId, enabled: true }, select: { id: true } }))
+        ? `${clientLink(appointment.clientToken!)}/consent`
+        : null,
       payByCard: cardDepositsOn(submission.artist),
       log: {
         artistId: submission.artistId,

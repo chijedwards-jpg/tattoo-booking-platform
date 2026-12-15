@@ -186,6 +186,9 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       depositAmount,
       depositInstructions: pricingConfig.depositInstructions,
       confirmUrl: clientLink(appointment.clientToken!),
+      consentUrl: (await prisma.consentForm.findFirst({ where: { artistId: artist.id, enabled: true }, select: { id: true } }))
+        ? `${clientLink(appointment.clientToken!)}/consent`
+        : null,
       payByCard: cardDepositsOn(artist),
       log: {
         artistId: artist.id,

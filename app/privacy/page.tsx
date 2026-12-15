@@ -39,6 +39,18 @@ export default function PrivacyPage() {
               third-party automated image-analysis service to generate a price estimate — see
               Section 3.
             </p>
+            <p className="mt-3 font-medium">From clients who sign an Artist&apos;s consent form:</p>
+            <p className="mt-1">
+              The name you type, your date of birth (if the Artist asks for it), your drawn signature,
+              the form text you agreed to, and the time, IP address and browser you signed from. The
+              form text, date of birth and signature are encrypted at rest, and only that Artist can
+              download your signed copy.
+            </p>
+            <p className="mt-3 font-medium">From client lists an Artist imports:</p>
+            <p className="mt-1">
+              Name, email, phone and notes from the Artist&apos;s own file. Imported details are shown
+              only to that Artist, and imported clients are not signed up for texts or sent anything.
+            </p>
           </section>
 
           <section>
@@ -63,7 +75,8 @@ export default function PrivacyPage() {
             <ul className="mt-2 list-inside list-disc space-y-1">
               <li>
                 <span className="font-medium">Stripe</span> — processes Artist subscription
-                payments. We never see or store your full card number.
+                payments, and card deposits a client pays to an Artist who has connected their own
+                Stripe account. We never see or store your full card number.
               </li>
               <li>
                 <span className="font-medium">Google</span> — if an Artist connects their

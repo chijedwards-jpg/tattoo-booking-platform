@@ -20,7 +20,11 @@ export default async function ClientAppointmentPage(props: {
   const searchParams = await props.searchParams;
   const appt = await prisma.appointment.findUnique({
     where: { clientToken: params.token },
-    include: { artist: true, review: true },
+    include: {
+      artist: { include: { consentForm: { select: { enabled: true, body: true, title: true } } } },
+      review: true,
+      consents: { select: { id: true }, take: 1 },
+    },
   });
 
   if (!appt) {
@@ -116,6 +120,24 @@ export default async function ClientAppointmentPage(props: {
           <DepositButton token={params.token} amount={appt.depositAmount!} />
         </div>
       )}
+
+      {appt.status === "SCHEDULED" &&
+        !isOver &&
+        appt.artist.consentForm?.enabled &&
+        appt.artist.consentForm.body.trim() &&
+        (appt.consents.length > 0 ? (
+          <p className="mt-6 rounded-2xl border border-line bg-card p-4 text-sm text-ink">
+            Your {appt.artist.consentForm.title.toLowerCase()} is signed.
+          </p>
+        ) : (
+          <a
+            href={`/c/${encodeURIComponent(params.token)}/consent`}
+            className="mt-6 block rounded-2xl border border-ink-red/40 bg-card p-4 text-sm text-ink transition-colors hover:border-ink-red"
+          >
+            <span className="block font-medium">Sign your {appt.artist.consentForm.title.toLowerCase()}</span>
+            <span className="mt-0.5 block text-grey">{appt.artist.name} asks you to sign it before your appointment.</span>
+          </a>
+        ))}
 
       {card && (
         <a

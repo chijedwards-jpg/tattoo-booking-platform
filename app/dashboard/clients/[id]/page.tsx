@@ -70,6 +70,11 @@ export default async function ClientProfilePage(props: { params: Promise<{ id: s
         reviews: { where: { artistId }, orderBy: { createdAt: "desc" } },
         messageLogs: { where: { artistId }, orderBy: { createdAt: "desc" }, take: 50 },
         artistLinks: { where: { artistId }, select: { name: true, phone: true } },
+        consents: {
+          where: { artistId },
+          orderBy: { signedAt: "desc" },
+          select: { id: true, formTitle: true, signerName: true, signedAt: true },
+        },
       },
     }),
   ]);
@@ -225,6 +230,24 @@ export default async function ClientProfilePage(props: { params: Promise<{ id: s
               cardUrl={cardLink(card.token)}
             />
           </Card>
+        </Section>
+      )}
+
+      {/* Signed consent forms */}
+      {client.consents.length > 0 && (
+        <Section title="Signed forms" hint="Stored securely. Download a PDF copy for your records.">
+          <div className="flex flex-col gap-2">
+            {client.consents.map((c) => (
+              <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-card p-3">
+                <span className="text-sm text-ink">
+                  {c.formTitle} <span className="text-grey">· signed by {c.signerName}, {fmt(c.signedAt)}</span>
+                </span>
+                <a href={`/api/consents/${c.id}/pdf`} className="text-sm text-ink underline">
+                  Download PDF
+                </a>
+              </div>
+            ))}
+          </div>
         </Section>
       )}
 

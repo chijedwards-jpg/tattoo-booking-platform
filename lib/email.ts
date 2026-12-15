@@ -167,10 +167,24 @@ export async function sendBookingConfirmationEmail(params: {
   confirmUrl: string;
   /** The artist takes card deposits: link to the appointment page's pay button. */
   payByCard?: boolean;
+  /** The artist asks for a signed consent form: link to the signing page. */
+  consentUrl?: string | null;
   log?: MessageLogContext;
 }) {
-  const { to, artistName, type, startTime, endTime, timeZone, depositAmount, depositInstructions, confirmUrl, payByCard, log } =
-    params;
+  const {
+    to,
+    artistName,
+    type,
+    startTime,
+    endTime,
+    timeZone,
+    depositAmount,
+    depositInstructions,
+    confirmUrl,
+    payByCard,
+    consentUrl,
+    log,
+  } = params;
   const label = type === "TATTOO" ? "tattoo appointment" : "consultation";
   const calendarUrl = googleCalendarUrl({
     title: type === "TATTOO" ? "Tattoo appointment" : "Consultation",
@@ -205,6 +219,11 @@ export async function sendBookingConfirmationEmail(params: {
       <p style="color:#666;font-size:13px;">Can't make it? <a href="${confirmUrl}">Let ${escapeHtml(artistName)} know you need to reschedule</a>.</p>
       <p><a href="${calendarUrl}">Add to Google Calendar</a></p>
       ${depositBlock}
+      ${
+        consentUrl && type === "TATTOO"
+          ? `<p>${escapeHtml(artistName)} asks you to <a href="${consentUrl}">sign their consent form</a> before your appointment.</p>`
+          : ""
+      }
     `,
   });
 }
