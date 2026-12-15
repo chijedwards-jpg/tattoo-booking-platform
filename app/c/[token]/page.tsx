@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
 import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
 import { ConfirmActions, ReviewForm } from "./ClientActions";
+import { getOrCreateCard, getProgram } from "@/lib/loyalty";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,8 @@ export default async function ClientAppointmentPage({ params }: { params: { toke
   const label = appt.type === "TATTOO" ? "Tattoo appointment" : "Consultation";
   const now = new Date();
   const isOver = appt.endTime <= now;
+  const program = await getProgram(appt.artistId);
+  const card = program.enabled ? await getOrCreateCard(appt.artistId, appt.clientId) : null;
 
   return (
     <Shell>
@@ -68,6 +71,18 @@ export default async function ClientAppointmentPage({ params }: { params: { toke
           <p className="text-sm text-ink">This consultation has passed.</p>
         )}
       </div>
+
+      {card && (
+        <a
+          href={`/card/${card.token}`}
+          className="mt-8 block rounded-2xl border border-line bg-card p-4 text-sm text-ink transition-colors hover:border-ink-red/40"
+        >
+          <span className="block font-medium">Your loyalty card</span>
+          <span className="mt-0.5 block text-grey">
+            See your stamps and invite a friend. {program.stampsForReward} stamps: {program.reward.toLowerCase()}.
+          </span>
+        </a>
+      )}
     </Shell>
   );
 }

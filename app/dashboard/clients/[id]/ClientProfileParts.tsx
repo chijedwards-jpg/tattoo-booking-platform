@@ -301,3 +301,67 @@ export function ReviewVisibility({ reviewId, initialShown }: { reviewId: string;
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Loyalty card
+// ---------------------------------------------------------------------------
+
+export function LoyaltyActions({
+  clientId,
+  rewardsReady,
+  rewardsUsed,
+  cardUrl,
+}: {
+  clientId: string;
+  rewardsReady: number;
+  rewardsUsed: number;
+  cardUrl: string;
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function act(action: "USE_REWARD" | "UNDO_REWARD") {
+    if (action === "UNDO_REWARD" && !confirm("Take back the last reward you marked as used?")) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await request(`/api/clients/${clientId}/loyalty`, "POST", { action });
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(cardUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      window.prompt("Copy this link:", cardUrl);
+    }
+  }
+
+  return (
+    <div className="mt-4">
+      <div className="flex flex-wrap items-center gap-2">
+        {rewardsReady > 0 && (
+          <PrimaryButton onClick={() => act("USE_REWARD")} disabled={busy}>
+            {busy ? "Saving…" : "Mark reward as given"}
+          </PrimaryButton>
+        )}
+        <GhostButton onClick={copy}>{copied ? "Copied" : "Copy card link"}</GhostButton>
+        {rewardsUsed > 0 && (
+          <button type="button" onClick={() => act("UNDO_REWARD")} disabled={busy} className="text-xs text-grey underline">
+            Undo last reward
+          </button>
+        )}
+      </div>
+      {error && <p className="mt-2 text-xs text-ink-red">{error}</p>}
+    </div>
+  );
+}

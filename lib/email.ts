@@ -271,6 +271,33 @@ export async function sendReviewRequestEmail(params: {
   });
 }
 
+export async function sendHealedCheckInEmail(params: {
+  to: string;
+  firstName: string | null;
+  artistName: string;
+  bookingUrl: string;
+  card: { toGo: number; rewardsReady: number; reward: string; url: string } | null;
+  log?: MessageLogContext;
+}) {
+  const { to, firstName, artistName, bookingUrl, card, log } = params;
+  const cardLine = card
+    ? card.rewardsReady > 0
+      ? `Your loyalty card is full, so your reward is waiting: ${escapeHtml(card.reward)}.`
+      : `You're ${card.toGo} ${card.toGo === 1 ? "stamp" : "stamps"} away from ${escapeHtml(card.reward.toLowerCase())}.`
+    : null;
+  await send({
+    to,
+    log,
+    subject: "You should be all healed up",
+    html: `
+      <p>Hi${firstName ? ` ${escapeHtml(firstName)}` : ""}, you should be all healed up by now. Hope you love how it turned out!</p>
+      <p>Ready for your next piece? ${escapeHtml(artistName)} would love to see you again.</p>
+      <p>${button(bookingUrl, "Book your next piece")}</p>
+      ${cardLine ? `<p>${cardLine} <a href="${card!.url}">See your card</a></p>` : ""}
+    `,
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Artist decisions on a request the client is waiting on. Without these the
 // client never hears back.

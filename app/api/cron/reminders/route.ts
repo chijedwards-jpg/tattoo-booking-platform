@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { sendReminderEmail, sendReviewRequestEmail } from "@/lib/email";
+import { sendHealedCheckInEmail, sendReminderEmail, sendReviewRequestEmail } from "@/lib/email";
 import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
-import { reminderText, textClient } from "@/lib/sms";
+import { healedCheckInText, reminderText, textClient } from "@/lib/sms";
+import { cardLink, cardStatus, getOrCreateCard, getProgram, HEALED_CHECK_IN_WINDOW_MS } from "@/lib/loyalty";
 import {
+  appUrl,
   calendarDaysUntil,
   clientLink,
   newClientToken,
@@ -19,10 +21,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Daily job (vercel.json "crons"): emails appointment reminders on the days
- * each artist picked, and review requests once a tattoo is done.
+ * each artist picked, review requests once a tattoo is done, and a
+ * healed-up check-in some weeks later for artists who turned it on.
  *
  * Safe to run more than once a day: every send is claimed in the database
- * first (remindersSentDays / reviewRequestedAt), so a repeat run — or anyone
+ * first (remindersSentDays / reviewRequestedAt / healedCheckInAt), so a repeat run — or anyone
  * else hitting this URL — can't send a client the same email twice. When
  * CRON_SECRET is set, Vercel sends it as a bearer token and everything
  * else is turned away.
@@ -36,6 +39,7 @@ export async function GET(req: NextRequest) {
   const now = new Date();
   let remindersSent = 0;
   let reviewRequestsSent = 0;
+  let healedCheckInsSent = 0;
   let failures = 0;
 
   // -- Reminders -----------------------------------------------------------
@@ -140,5 +144,75 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ remindersSent, reviewRequestsSent, failures });
+  // -- Healed-up check-ins -------------------------------------------------
+  const programs = await prisma.loyaltyProgram.findMany({
+    where: { healedCheckInWeeks: { not: null } },
+    select: { artistId: true, healedCheckInWeeks: true },
+  });
+
+  for (const { artistId, healedCheckInWeeks } of programs) {
+    const due = new Date(now.getTime() - healedCheckInWeeks! * 7 * DAY_MS);
+    const healed = await prisma.appointment.findMany({
+      where: {
+        artistId,
+        type: "TATTOO",
+        status: { in: ["SCHEDULED", "COMPLETED"] },
+        // Only tattoos that just crossed the line, so turning this on never
+        // messages everyone tattooed months ago.
+        endTime: { lte: due, gt: new Date(due.getTime() - HEALED_CHECK_IN_WINDOW_MS) },
+        healedCheckInAt: null,
+      },
+      include: { client: true, artist: { select: { name: true, slug: true } } },
+    });
+    if (!healed.length) continue;
+    const program = await getProgram(artistId);
+    const notified = new Set<string>();
+
+    for (const appt of healed) {
+      const claimed = await prisma.appointment.updateMany({
+        where: { id: appt.id, healedCheckInAt: null },
+        data: { healedCheckInAt: now },
+      });
+      if (claimed.count === 0) continue;
+
+      // One message per client per run, and none for someone who's already
+      // booked their next visit.
+      if (notified.has(appt.clientId)) continue;
+      notified.add(appt.clientId);
+      const alreadyBooked = await prisma.appointment.count({
+        where: { artistId, clientId: appt.clientId, status: "SCHEDULED", startTime: { gt: now } },
+      });
+      if (alreadyBooked > 0) continue;
+
+      const bookingUrl = `${appUrl()}/a/${appt.artist.slug}`;
+      const log = { artistId, clientId: appt.clientId, appointmentId: appt.id, kind: "HEALED_CHECK_IN" as const };
+      try {
+        let card: { toGo: number; rewardsReady: number; reward: string; url: string } | null = null;
+        if (program.enabled) {
+          const c = await getOrCreateCard(artistId, appt.clientId);
+          const status = await cardStatus(c, program, now);
+          card = { toGo: status.toGo, rewardsReady: status.rewardsReady, reward: program.reward, url: cardLink(c.token) };
+        }
+        await sendHealedCheckInEmail({
+          to: appt.client.email,
+          firstName: appt.client.name?.trim().split(/\s+/)[0] || null,
+          artistName: appt.artist.name,
+          bookingUrl,
+          card,
+          log,
+        });
+        healedCheckInsSent++;
+      } catch (err) {
+        failures++;
+        console.error(`Failed to send healed-up check-in for appointment ${appt.id}:`, err);
+      }
+      await textClient({
+        client: appt.client,
+        body: healedCheckInText({ artistName: appt.artist.name, bookingUrl }),
+        log,
+      });
+    }
+  }
+
+  return NextResponse.json({ remindersSent, reviewRequestsSent, healedCheckInsSent, failures });
 }
