@@ -6,7 +6,8 @@ import { getSessionArtistId } from "@/lib/auth";
 const UpdateSchema = z.object({ showOnPage: z.boolean() });
 
 /** Artist chooses whether a client's review shows on their booking page. */
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const artistId = await getSessionArtistId();
   if (!artistId) return NextResponse.json({ error: "Not logged in" }, { status: 401 });
 

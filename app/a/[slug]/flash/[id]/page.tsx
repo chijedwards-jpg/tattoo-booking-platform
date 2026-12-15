@@ -24,16 +24,18 @@ async function loadDesign(id: string, slug: string) {
   return design && design.artist.slug === slug ? design : null;
 }
 
-export async function generateMetadata({
-  params,
-}: {
-  params: { slug: string; id: string };
-}): Promise<Metadata> {
+export async function generateMetadata(
+  props: {
+    params: Promise<{ slug: string; id: string }>;
+  }
+): Promise<Metadata> {
+  const params = await props.params;
   const design = await loadDesign(params.id, params.slug);
   return design ? { title: `${design.name} by ${design.artist.name}` } : {};
 }
 
-export default async function FlashDesignPage({ params }: { params: { slug: string; id: string } }) {
+export default async function FlashDesignPage(props: { params: Promise<{ slug: string; id: string }> }) {
+  const params = await props.params;
   const design = await loadDesign(params.id, params.slug);
   if (!design) notFound();
 

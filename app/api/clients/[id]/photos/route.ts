@@ -16,7 +16,8 @@ const PhotoSchema = z.object({
   caption: z.string().trim().max(200).optional(),
 });
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const artistId = await getSessionArtistId();
   if (!artistId) return NextResponse.json({ error: "Not logged in" }, { status: 401 });
   if (!(await artistHasClient(artistId, params.id))) {

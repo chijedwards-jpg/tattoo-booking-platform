@@ -34,7 +34,8 @@ const MESSAGE_KIND: Record<string, string> = {
   HEALED_CHECK_IN: "Healed-up check-in",
 };
 
-export default async function ClientProfilePage({ params }: { params: { id: string } }) {
+export default async function ClientProfilePage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const artistId = await getSessionArtistId();
   if (!artistId) redirect("/login");
   if (!(await artistHasClient(artistId, params.id))) return notFound();

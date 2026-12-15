@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
 // engines and link previews.
 export const metadata: Metadata = { title: "Your appointment", robots: { index: false, follow: false } };
 
-export default async function ClientAppointmentPage({ params }: { params: { token: string } }) {
+export default async function ClientAppointmentPage(props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const appt = await prisma.appointment.findUnique({
     where: { clientToken: params.token },
     include: { artist: true, review: true },

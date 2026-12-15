@@ -6,7 +6,8 @@ import { artistHasClient } from "@/lib/clients";
 
 const NoteSchema = z.object({ body: z.string().trim().min(1, "Write a note first").max(5000) });
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const artistId = await getSessionArtistId();
   if (!artistId) return NextResponse.json({ error: "Not logged in" }, { status: 401 });
   if (!(await artistHasClient(artistId, params.id))) {

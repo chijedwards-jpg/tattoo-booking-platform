@@ -11,7 +11,8 @@ const UpdateSchema = z.object({
   action: z.enum(["MARK_DEPOSIT_RECEIVED", "CANCEL", "MARK_COMPLETED", "MARK_NO_SHOW"]),
 });
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const artistId = await getSessionArtistId();
   if (!artistId) {
     return NextResponse.json({ error: "Not logged in" }, { status: 401 });

@@ -14,11 +14,12 @@ export const dynamic = "force-dynamic";
 
 const SCHEDULE_DAYS = 60;
 
-export default async function CalendarPage({
-  searchParams,
-}: {
-  searchParams: { google?: string };
-}) {
+export default async function CalendarPage(
+  props: {
+    searchParams: Promise<{ google?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const artistId = await getSessionArtistId();
   if (!artistId) redirect("/login");
 

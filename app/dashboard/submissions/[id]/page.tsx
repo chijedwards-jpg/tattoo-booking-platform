@@ -11,11 +11,12 @@ import { placementLabel, sizeLabel } from "@/lib/placements";
 
 export const dynamic = "force-dynamic";
 
-export default async function SubmissionDetailPage({
-  params,
-}: {
-  params: { id: string };
-}) {
+export default async function SubmissionDetailPage(
+  props: {
+    params: Promise<{ id: string }>;
+  }
+) {
+  const params = await props.params;
   const artistId = await getSessionArtistId();
   if (!artistId) redirect("/login");
 

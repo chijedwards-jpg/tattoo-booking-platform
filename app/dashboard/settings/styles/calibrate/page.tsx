@@ -5,7 +5,8 @@ import { CalibrationFlow } from "./CalibrationFlow";
 
 export const dynamic = "force-dynamic";
 
-export default async function CalibratePage({ searchParams }: { searchParams: { welcome?: string } }) {
+export default async function CalibratePage(props: { searchParams: Promise<{ welcome?: string }> }) {
+  const searchParams = await props.searchParams;
   const artistId = await getSessionArtistId();
   if (!artistId) redirect("/login");
 
