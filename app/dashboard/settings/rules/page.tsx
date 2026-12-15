@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { BookingRulesForm } from "../SettingsForm";
 import { RestrictionsForm } from "../StylesAndRestrictions";
 import { ClientMessagesForm } from "../ClientMessagesForm";
+import { ApprovalForm } from "../ApprovalForm";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,9 @@ export default async function RulesSettingsPage() {
         Thresholds that decide whether a submission auto-books, needs your
         review, or needs a consultation.
       </p>
+      <div className="mt-6">
+        <ApprovalForm initial={bookingRules.requireApprovalForAll} />
+      </div>
       <div className="mt-6">
         <BookingRulesForm bookingRules={bookingRules} />
       </div>

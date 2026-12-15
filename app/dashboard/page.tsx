@@ -27,7 +27,7 @@ export default async function OverviewPage() {
   const now = new Date();
   // Counts and the recent list only — never the stored photos, which run to
   // megabytes per request and would make this page slower with every one.
-  const [statusCounts, bookedValue, recent, upcoming] = await Promise.all([
+  const [statusCounts, bookedValue, recent, upcoming, priceTested] = await Promise.all([
     prisma.submission.groupBy({ by: ["status"], where: { artistId }, _count: true }),
     prisma.submission.aggregate({ where: { artistId, status: "BOOKED" }, _sum: { estimatedPriceLow: true } }),
     prisma.submission.findMany({
@@ -62,6 +62,7 @@ export default async function OverviewPage() {
         client: { select: { name: true, email: true } },
       },
     }),
+    prisma.priceTestRun.count({ where: { artistId, applied: true } }),
   ]);
 
   const count = (...statuses: string[]) =>
@@ -88,6 +89,17 @@ export default async function OverviewPage() {
         >
           <strong>Your Google Calendar connection stopped working.</strong> Clients may be able to book over your
           busy times until you reconnect it. <span className="text-ink-red underline">Reconnect →</span>
+        </Link>
+      )}
+
+      {priceTested === 0 && (
+        <Link
+          href="/dashboard/settings/styles/price-test"
+          className="mt-4 block rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink hover:border-ink-red/40"
+        >
+          <strong>Test your prices before you share your booking link.</strong> Run 5 to 10 of your own past tattoos
+          through the estimator and see how close it gets to what you charged.{" "}
+          <span className="text-ink-red underline">Start the test →</span>
         </Link>
       )}
 

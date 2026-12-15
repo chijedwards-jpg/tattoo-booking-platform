@@ -361,9 +361,14 @@ function Results({ changes, hourlyRate, mode }: { changes: Change[]; hourlyRate:
       </Card>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <Link href="/dashboard/settings/styles" className="text-sm text-ink underline">
-          Fine-tune in Styles & Time
-        </Link>
+        <div className="flex flex-col gap-1">
+          <Link href="/dashboard/settings/styles/price-test" className="text-sm text-ink underline">
+            Next: test your prices on your own past tattoos
+          </Link>
+          <Link href="/dashboard/settings/styles" className="text-sm text-grey underline">
+            Fine-tune in Styles & Time
+          </Link>
+        </div>
         <Link
           href="/dashboard"
           className="inline-flex items-center justify-center gap-2 rounded-full bg-ink-red px-5 py-3 text-sm font-medium text-paper transition-opacity hover:opacity-90"

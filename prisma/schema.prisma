@@ -76,6 +76,138 @@ model Artist {
   // their clients hold.
   loyaltyProgram LoyaltyProgram?
   loyaltyCards   LoyaltyCard[]
+
+  // Studio plan: the shop this artist works in, if any. The owner's
+  // subscription covers everyone in the studio (see lib/studio.ts).
+  studio      Studio? @relation("StudioMembers", fields: [studioId], references: [id], onDelete: SetNull)
+  studioId    String?
+  ownedStudio Studio? @relation("StudioOwner")
+
+  // Card deposits: the artist's own Stripe account, connected through
+  // Stripe Connect. Clients pay deposits straight into it; Stripe carries
+  // refunds and chargebacks against that account, not the platform.
+  stripeConnectAccountId      String? @unique
+  stripeConnectChargesEnabled Boolean @default(false)
+  // The artist's switch: offer card deposits once their account is ready.
+  cardDepositsEnabled         Boolean @default(false)
+
+  // Clients the artist added from their own list (CSV import).
+  clientLinks    ArtistClient[]
+  priceTestRuns  PriceTestRun[]
+  consentForm    ConsentForm?
+  signedConsents SignedConsent[]
+
+  @@index([studioId])
+}
+
+// ---------------------------------------------------------------------------
+// STUDIO (several artists under one shop account)
+// ---------------------------------------------------------------------------
+
+model Studio {
+  id      String @id @default(cuid())
+  name    String
+  slug    String @unique // public studio page: /s/[slug]
+  owner   Artist @relation("StudioOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId String @unique
+
+  members Artist[]       @relation("StudioMembers")
+  invites StudioInvite[]
+
+  createdAt DateTime @default(now())
+}
+
+// A one-time join link the owner sends an artist. Single use and short-lived,
+// since anyone holding it joins the studio on the owner's bill.
+model StudioInvite {
+  id       String @id @default(cuid())
+  studio   Studio @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  studioId String
+
+  token     String    @unique
+  email     String? // who it was meant for, as a reminder for the owner
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([studioId])
+}
+
+// A client the artist imported from their own list. Client rows are shared
+// between artists, so this is what puts an imported client on this
+// artist's Clients page (alongside requests and appointments).
+model ArtistClient {
+  id       String @id @default(cuid())
+  artist   Artist @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  artistId String
+  client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId String
+
+  source    String   @default("IMPORT")
+  createdAt DateTime @default(now())
+
+  @@unique([artistId, clientId])
+}
+
+// One run of the price test: the artist's own past tattoos, what they
+// charged, and how close the estimator got before and after adjusting.
+model PriceTestRun {
+  id       String @id @default(cuid())
+  artist   Artist @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  artistId String
+
+  sampleCount   Int
+  avgOffBefore  Float // average % off, as a fraction (0.2 = 20%)
+  avgOffAfter   Float
+  inRangeBefore Int
+  inRangeAfter  Int
+  results       Json // per-tattoo rows and the multiplier changes, for showing again
+  applied       Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@index([artistId])
+}
+
+// ---------------------------------------------------------------------------
+// CONSENT FORMS
+// ---------------------------------------------------------------------------
+
+// The artist's own consent form. The site supplies no legal wording: the
+// artist writes it, and is responsible for it meeting their state's rules.
+model ConsentForm {
+  id       String @id @default(cuid())
+  artist   Artist @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  artistId String @unique
+
+  enabled        Boolean @default(false)
+  title          String  @default("Consent form")
+  body           String  @default("")
+  askDateOfBirth Boolean @default(true)
+
+  updatedAt DateTime @updatedAt
+}
+
+// A client's signed copy. The form text as it stood when signed, the date
+// of birth and the drawn signature are encrypted at rest (lib/crypto.ts);
+// the artist downloads it as a PDF.
+model SignedConsent {
+  id            String       @id @default(cuid())
+  artist        Artist       @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  artistId      String
+  client        Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId      String
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  appointmentId String?
+
+  formTitle        String
+  signerName       String
+  encryptedPayload String // JSON {body, dateOfBirth, signatureDataUrl}, encrypted
+  ipAddress        String?
+  userAgent        String?
+  signedAt         DateTime @default(now())
+
+  @@index([artistId, clientId])
+  @@index([appointmentId])
 }
 
 // Past-work images an artist shows off on their public booking page —
@@ -228,9 +360,12 @@ model BookingRules {
   // Client reminders: how many days before an appointment to email the
   // client (one email per entry, e.g. [2, 1]). Empty = no reminders. Sent by
   // the daily cron in app/api/cron/reminders, see lib/reminders.ts.
-  reminderDaysBefore Int[]   @default([2, 1])
+  reminderDaysBefore    Int[]   @default([2, 1])
+  // Every estimate waits for the artist's OK before the client sees a price
+  // or can book, even ones that would auto-book. Off by default.
+  requireApprovalForAll Boolean @default(false)
   // Email the client a link to review their tattoo after the appointment.
-  sendReviewRequests Boolean @default(true)
+  sendReviewRequests    Boolean @default(true)
 
   updatedAt DateTime @updatedAt
 }
@@ -278,6 +413,8 @@ model Client {
   reviews      Review[]
   messageLogs  MessageLog[]
   loyaltyCards LoyaltyCard[]
+  artistLinks  ArtistClient[]
+  consents     SignedConsent[]
 
   @@unique([email])
 }
@@ -475,8 +612,12 @@ model Appointment {
   // directly (Venmo/CashApp/etc, see PricingConfig.depositInstructions) and
   // the artist marks it received. depositPaid starts false on every new
   // tattoo appointment.
-  depositPaid   Boolean @default(false)
-  depositAmount Float?
+  depositPaid              Boolean   @default(false)
+  depositAmount            Float?
+  // Card deposits through the artist's connected Stripe account.
+  depositCheckoutSessionId String?   @unique
+  depositPaymentIntentId   String?
+  depositPaidAt            DateTime?
 
   status    AppointmentStatus @default(SCHEDULED)
   createdAt DateTime          @default(now())
@@ -503,6 +644,7 @@ model Appointment {
 
   review      Review?
   messageLogs MessageLog[]
+  consents    SignedConsent[]
 }
 
 enum ConfirmationStatus {
