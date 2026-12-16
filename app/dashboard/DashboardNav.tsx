@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Home, Users, Calendar, DollarSign, Palette, ShieldAlert, CalendarClock, Settings as SettingsIcon, CreditCard, Images, Zap,
-  BookUser, Store, MessageCircle, Wallet, FileSignature,
+  BookUser, Store, MessageCircle, Wallet, FileSignature, FlaskConical,
 } from "lucide-react";
 
 const NAV = [
@@ -17,6 +17,7 @@ const NAV = [
   { href: "/dashboard/settings/pricing", label: "Pricing", Icon: DollarSign },
   { href: "/dashboard/settings/payments", label: "Card deposits", Icon: Wallet },
   { href: "/dashboard/settings/styles", label: "Styles & Time", Icon: Palette },
+  { href: "/dashboard/try-estimate", label: "Try an estimate", Icon: FlaskConical },
   { href: "/dashboard/settings/rules", label: "Booking Rules", Icon: ShieldAlert },
   { href: "/dashboard/settings/consent", label: "Consent form", Icon: FileSignature },
   { href: "/dashboard/settings/availability", label: "Availability", Icon: CalendarClock },
