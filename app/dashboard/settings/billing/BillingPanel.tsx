@@ -33,7 +33,7 @@ export function BillingPanel({ status }: { status: string | null }) {
           {loading ? "Opening…" : "Manage billing"}
         </PrimaryButton>
       </div>
-      {error && <p className="mt-2 text-sm text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-ink-red">{error}</p>}
       <p className="mt-3 text-xs text-grey">
         Opens Stripe's billing portal — update your card, view invoices, or cancel your subscription.
       </p>

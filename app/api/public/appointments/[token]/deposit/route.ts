@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
-import { cardDepositsOn, createDepositCheckout, refreshConnectStatus } from "@/lib/stripeConnect";
+import {
+  cardDepositsOn,
+  createDepositCheckout,
+  refreshConnectStatus,
+  settleEarlierDepositSession,
+} from "@/lib/stripeConnect";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +39,13 @@ export async function POST(req: NextRequest, props: { params: Promise<{ token: s
     // Re-check with Stripe that the artist's account can still take payments.
     const active = await refreshConnectStatus(appt.artistId, accountId);
     if (!active) return NextResponse.json({ error: "Your artist isn't taking card deposits right now." }, { status: 400 });
+
+    // A page started earlier for this deposit: if it was paid, say so; if
+    // it's still open, close it so the client can't pay in two tabs.
+    if (appt.depositCheckoutSessionId) {
+      const earlier = await settleEarlierDepositSession(appt.depositCheckoutSessionId, accountId, appt.id);
+      if (earlier === "paid") return NextResponse.json({ error: "Your deposit is already paid." }, { status: 400 });
+    }
 
     const whenText = appt.startTime.toLocaleString("en-US", {
       timeZone: appt.artist.timeZone ?? DEFAULT_TIME_ZONE,

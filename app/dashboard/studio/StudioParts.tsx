@@ -45,7 +45,7 @@ export function StartStudioForm() {
           {busy ? "Starting…" : "Start a studio"}
         </PrimaryButton>
       </div>
-      {error && <p className="mt-2 text-sm text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-ink-red">{error}</p>}
     </Card>
   );
 }
@@ -131,7 +131,7 @@ export function InvitePanel({ invites }: { invites: { id: string; email: string 
           </ul>
         </div>
       )}
-      {error && <p className="mt-2 text-sm text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-ink-red">{error}</p>}
     </Card>
   );
 }

@@ -61,7 +61,7 @@ export function ConfirmActions({
         >
           Never mind, I can make this time
         </button>
-        {error && <p className="mt-3 text-sm text-ink-red">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-sm text-ink-red">{error}</p>}
       </div>
     );
   }
@@ -110,7 +110,7 @@ export function ConfirmActions({
           I can't make it, I need to reschedule
         </button>
       )}
-      {error && <p className="mt-3 text-sm text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-ink-red">{error}</p>}
     </div>
   );
 }
@@ -168,7 +168,7 @@ export function ReviewForm({ token, artistName }: { token: string; artistName: s
       <PrimaryButton full className="mt-4" onClick={submit} disabled={busy || rating === 0}>
         Send review
       </PrimaryButton>
-      {error && <p className="mt-3 text-sm text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-ink-red">{error}</p>}
     </div>
   );
 }

@@ -155,7 +155,7 @@ export default function ReviewActions({
           <Ban size={14} /> Decline
         </GhostButton>
       </div>
-      {error && <p className="text-sm text-ink-red">{error}</p>}
+      {error && <p role="alert" className="text-sm text-ink-red">{error}</p>}
     </div>
   );
 }

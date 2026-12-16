@@ -1,4 +1,4 @@
-import { quoteRequest, type QuoteSettings } from "./quote";
+import { quoteRequest, styleCovers, type QuoteSettings } from "./quote";
 import type { AiAnalysisResult } from "./aiAnalysis";
 
 function assert(cond: boolean, msg: string) {
@@ -85,3 +85,36 @@ const simple: AiAnalysisResult = {
 }
 
 console.log("All quote checks passed.");
+
+// --- The artist's "I don't take" limits always apply -------------------------
+{
+  const withLimits: QuoteSettings = {
+    ...settings,
+    restrictions: [
+      { type: "STYLE", value: "Realism" },
+      { type: "SUBJECT_MATTER", value: "portraits" },
+    ],
+  };
+  const fwd = { placement: "forearm", referenceFreedom: 20 };
+
+  const micro = quoteRequest({ ...simple, detectedStyle: "Micro Realism", limitsMatched: [] }, fwd, withLimits);
+  assert(micro.routing === "RED_CONSULTATION_REQUIRED", "a Realism ban also covers Micro Realism");
+
+  const other = quoteRequest({ ...simple, detectedStyle: "Other", limitsMatched: ["Realism"] }, fwd, withLimits);
+  assert(other.routing === "RED_CONSULTATION_REQUIRED", "a style read as Other is still caught when the photos match the ban");
+
+  const portrait = quoteRequest({ ...simple, limitsMatched: ["portraits"] }, fwd, withLimits);
+  assert(portrait.routing === "RED_CONSULTATION_REQUIRED", "a banned subject no longer auto-books");
+  assert(portrait.reasons.some((r) => r.includes("portraits")), "the reason names the subject");
+
+  const unchecked = quoteRequest({ ...simple, limitsMatched: null }, fwd, withLimits);
+  assert(unchecked.routing === "YELLOW_ARTIST_REVIEW", "limits the read couldn't check hold the request for the artist");
+  assert(!unchecked.showClientPrice, "and the client sees no price");
+
+  const clean = quoteRequest({ ...simple, limitsMatched: [] }, fwd, withLimits);
+  assert(clean.routing === "GREEN_AUTO_BOOKABLE", "a request clear of every limit still auto-books");
+
+  assert(styleCovers("Black & Grey", "Black and Grey"), "& and 'and' match");
+  assert(styleCovers("Line", "Fine Line"), "a whole word inside the style matches");
+  assert(!styleCovers("Real", "Realism"), "part of a word doesn't match");
+}

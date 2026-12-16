@@ -54,7 +54,7 @@ export function SubscribeButton({
           {loading ? "Redirecting…" : label}
         </PrimaryButton>
       )}
-      {error && <p className="mt-2 text-sm text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-ink-red">{error}</p>}
     </div>
   );
 }

@@ -26,7 +26,7 @@ export function DepositButton({ token, amount }: { token: string; amount: number
       <PrimaryButton onClick={pay} disabled={loading} full>
         {loading ? "Opening secure payment…" : `Pay $${amount.toFixed(0)} deposit by card`}
       </PrimaryButton>
-      {error && <p className="mt-2 text-sm text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-ink-red">{error}</p>}
     </div>
   );
 }

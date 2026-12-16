@@ -30,7 +30,7 @@ export function JoinButton({ token }: { token: string }) {
       <PrimaryButton onClick={join} disabled={busy}>
         {busy ? "Joining…" : "Join the studio"}
       </PrimaryButton>
-      {error && <p className="mt-2 text-sm text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-ink-red">{error}</p>}
     </div>
   );
 }

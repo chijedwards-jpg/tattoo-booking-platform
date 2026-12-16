@@ -150,14 +150,14 @@ export function PriceTestFlow({ hourlyRate, approvalOn }: { hourlyRate: number; 
 
       {rows.map((row, i) => (
         <Card key={row.id} className="flex flex-wrap items-end gap-4">
-          <label className="flex h-24 w-24 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-dashed border-line bg-paper text-center text-xs text-grey">
+          <label className="focus-within:ring-2 focus-within:ring-ink-red flex h-24 w-24 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-dashed border-line bg-paper text-center text-xs text-grey">
             {row.image ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={row.image} alt={`Tattoo ${i + 1}`} className="h-full w-full object-cover" />
             ) : (
               <span>Add photo</span>
             )}
-            <input type="file" accept="image/*" className="hidden" onChange={(e) => pickPhoto(row.id, e.target.files?.[0])} />
+            <input type="file" accept="image/*" className="sr-only" onChange={(e) => pickPhoto(row.id, e.target.files?.[0])} />
           </label>
           <div className="grid min-w-[14rem] flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="text-xs text-grey">
@@ -217,7 +217,7 @@ export function PriceTestFlow({ hourlyRate, approvalOn }: { hourlyRate: number; 
       {ready.length < MIN && (
         <p className="text-xs text-grey">Add a photo and a price for at least {MIN} tattoos to run the test.</p>
       )}
-      {error && <p className="text-sm text-ink-red">{error}</p>}
+      {error && <p role="alert" className="text-sm text-ink-red">{error}</p>}
 
       {report && (
         <Card>

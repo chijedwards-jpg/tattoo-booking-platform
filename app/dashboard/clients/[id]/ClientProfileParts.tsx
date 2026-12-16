@@ -80,7 +80,7 @@ export function ClientNotes({
           {busy ? "Saving…" : "Add note"}
         </PrimaryButton>
       </form>
-      {error && <p className="mt-2 text-xs text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-ink-red">{error}</p>}
 
       {notes.length > 0 && (
         <div className="mt-4 flex flex-col gap-2">
@@ -188,7 +188,7 @@ export function ClientPhotos({
         onChange={upload}
         className="hidden"
       />
-      {error && <p className="mt-2 text-xs text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-ink-red">{error}</p>}
     </div>
   );
 }
@@ -263,7 +263,7 @@ export function PrivateRating({
         </GhostButton>
         {saved && <span className="text-xs text-pine">Saved</span>}
       </div>
-      {error && <p className="mt-2 text-xs text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-ink-red">{error}</p>}
     </div>
   );
 }
@@ -297,7 +297,7 @@ export function ReviewVisibility({ reviewId, initialShown }: { reviewId: string;
         <input type="checkbox" checked={shown} onChange={toggle} disabled={busy} />
         Show on my booking page
       </label>
-      {error && <p className="mt-1 text-xs text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-1 text-xs text-ink-red">{error}</p>}
     </div>
   );
 }
@@ -361,7 +361,7 @@ export function LoyaltyActions({
           </button>
         )}
       </div>
-      {error && <p className="mt-2 text-xs text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-ink-red">{error}</p>}
     </div>
   );
 }

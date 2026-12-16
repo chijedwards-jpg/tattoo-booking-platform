@@ -9,6 +9,7 @@ import { placementLabel } from "@/lib/placements";
 import { CONFIRMATION_META } from "@/lib/confirmationMeta";
 import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
 import { getValidAccessToken } from "@/lib/googleOAuth";
+import DismissNotice from "./DismissNotice";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,7 @@ export default async function OverviewPage() {
   const now = new Date();
   // Counts and the recent list only — never the stored photos, which run to
   // megabytes per request and would make this page slower with every one.
-  const [statusCounts, bookedValue, recent, upcoming, priceTested] = await Promise.all([
+  const [statusCounts, bookedValue, recent, upcoming, priceTested, notices] = await Promise.all([
     prisma.submission.groupBy({ by: ["status"], where: { artistId }, _count: true }),
     prisma.submission.aggregate({ where: { artistId, status: "BOOKED" }, _sum: { estimatedPriceLow: true } }),
     prisma.submission.findMany({
@@ -63,6 +64,12 @@ export default async function OverviewPage() {
       },
     }),
     prisma.priceTestRun.count({ where: { artistId, applied: true } }),
+    prisma.artistNotice.findMany({
+      where: { artistId, dismissedAt: null },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+      select: { id: true, message: true, link: true, createdAt: true },
+    }),
   ]);
 
   const count = (...statuses: string[]) =>
@@ -81,6 +88,32 @@ export default async function OverviewPage() {
     <div>
       <h1 className="font-display text-3xl text-ink">Good to see you, {artist.name.split(" ")[0]}.</h1>
       <p className="mt-1 text-sm text-grey">Here's what's come in.</p>
+
+      {notices.length > 0 && (
+        <div role="status" className="mt-4 rounded-xl border border-ink-red/40 bg-ink-red/10 px-4 py-3 text-sm text-ink">
+          <p>
+            <strong>Some messages didn&apos;t go through.</strong>
+          </p>
+          <ul className="mt-2 space-y-1.5">
+            {notices.map((n) => (
+              <li key={n.id} className="flex items-start gap-2">
+                <span className="flex-1">
+                  {n.message}{" "}
+                  {n.link && (
+                    <Link href={n.link} className="text-ink-red underline">
+                      Open
+                    </Link>
+                  )}
+                  <span className="ml-1 text-xs text-grey">
+                    {n.createdAt.toLocaleString("en-US", { timeZone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                  </span>
+                </span>
+                <DismissNotice noticeId={n.id} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {calendarBroken && (
         <Link

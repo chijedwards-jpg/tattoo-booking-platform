@@ -286,7 +286,7 @@ function ExampleStep({
         </div>
         )}
 
-        {error && <p className="mt-3 text-xs text-ink-red">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-xs text-ink-red">{error}</p>}
         {started && !answered && (
           <p className="mt-3 text-xs text-grey">
             {highBelowLow

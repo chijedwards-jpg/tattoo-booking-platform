@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { isFlashBookable } from "@/lib/flash";
+import { releaseExpiredFlashHolds } from "@/lib/flashHolds";
 import { findOpenSlots } from "@/lib/slots";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
@@ -12,6 +13,9 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
   if (!checkRateLimit(`flash-availability:${getClientIp(req)}`, 60, 60 * 1000)) {
     return NextResponse.json({ error: "Too many tries. Please wait a bit." }, { status: 429 });
   }
+
+  const owner = await prisma.flashDesign.findUnique({ where: { id: params.id }, select: { artistId: true } });
+  if (owner) await releaseExpiredFlashHolds({ artistId: owner.artistId });
 
   const design = await prisma.flashDesign.findUnique({
     where: { id: params.id },

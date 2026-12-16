@@ -27,7 +27,7 @@ export function ConnectStripeButton({ label }: { label: string }) {
       <PrimaryButton onClick={go} disabled={loading}>
         {loading ? "Opening Stripe…" : label}
       </PrimaryButton>
-      {error && <p className="mt-2 text-sm text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-ink-red">{error}</p>}
     </div>
   );
 }
@@ -78,7 +78,7 @@ export function CardDepositsToggle({ initial, canTurnOn }: { initial: boolean; c
           </span>
         </span>
       </label>
-      {error && <p className="mt-2 text-xs text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-ink-red">{error}</p>}
     </div>
   );
 }

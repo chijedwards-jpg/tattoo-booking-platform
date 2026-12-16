@@ -37,6 +37,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
 
   const existing = await prisma.submission.findUnique({
     where: { id: params.id },
+    omit: { inspirationImages: true },
     include: { appointment: true },
   });
   if (!existing || existing.artistId !== artistId) {
@@ -65,6 +66,16 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
       { error: parsed.error.errors[0]?.message ?? "Invalid update", details: parsed.error.flatten() },
       { status: 400 }
     );
+  }
+
+  // A request saved without an automatic estimate has no price of its own,
+  // so it can't be approved until the artist sets one.
+  if (parsed.data.status === "APPROVED") {
+    const finalHigh = parsed.data.artistOverridePriceHigh ?? existing.artistOverridePriceHigh ?? existing.estimatedPriceHigh;
+    const finalHours = parsed.data.artistOverrideHours ?? existing.artistOverrideHours ?? existing.estimatedHours;
+    if (finalHigh == null || finalHigh <= 0 || finalHours == null) {
+      return NextResponse.json({ error: "Set a price and hours before you approve this request." }, { status: 400 });
+    }
   }
 
   const submission = await prisma.$transaction(async (tx) => {

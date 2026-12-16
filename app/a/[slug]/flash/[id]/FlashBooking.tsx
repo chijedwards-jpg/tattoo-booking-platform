@@ -32,6 +32,7 @@ export function FlashBooking({
   const [booked, setBooked] = useState<{
     slot: Slot;
     deposit: { amount: number; instructions: string | null };
+    holdHours?: number | null;
   } | null>(null);
 
   function loadSlots() {
@@ -71,7 +72,7 @@ export function FlashBooking({
         loadSlots();
         throw new Error(body.error ?? "Couldn't book that time.");
       }
-      setBooked({ slot: body.slot, deposit: body.deposit });
+      setBooked({ slot: body.slot, deposit: body.deposit, holdHours: body.holdHours });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -90,6 +91,7 @@ export function FlashBooking({
             title={`Flash tattoo with ${artistName}`}
             depositAmount={booked.deposit.amount}
             depositInstructions={booked.deposit.instructions}
+            holdHours={booked.holdHours}
           />
         ) : (
           <>
@@ -183,7 +185,7 @@ export function FlashBooking({
                     <p className="mt-2 text-sm text-grey">Choose a placement and enter your name and email first.</p>
                   )}
                   {error && (
-                    <p className="mt-2 rounded-xl border border-ink-red/40 bg-ink-red/10 px-4 py-3 text-sm text-ink">
+                    <p role="alert" className="mt-2 rounded-xl border border-ink-red/40 bg-ink-red/10 px-4 py-3 text-sm text-ink">
                       {error}
                     </p>
                   )}

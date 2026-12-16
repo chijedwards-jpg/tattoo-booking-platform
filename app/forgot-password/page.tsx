@@ -56,7 +56,7 @@ export default function ForgotPasswordPage() {
             </Field>
 
             {error && (
-              <p className="rounded-xl border border-ink-red/40 bg-ink-red/10 px-4 py-3 text-sm text-ink">
+              <p role="alert" className="rounded-xl border border-ink-red/40 bg-ink-red/10 px-4 py-3 text-sm text-ink">
                 {error}
               </p>
             )}

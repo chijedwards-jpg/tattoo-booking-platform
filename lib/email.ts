@@ -169,6 +169,8 @@ export async function sendBookingConfirmationEmail(params: {
   payByCard?: boolean;
   /** The artist asks for a signed consent form: link to the signing page. */
   consentUrl?: string | null;
+  /** A flash booking: the hold lasts this many hours unless confirmed or paid. */
+  holdHours?: number | null;
   log?: MessageLogContext;
 }) {
   const {
@@ -183,6 +185,7 @@ export async function sendBookingConfirmationEmail(params: {
     confirmUrl,
     payByCard,
     consentUrl,
+    holdHours,
     log,
   } = params;
   const label = type === "TATTOO" ? "tattoo appointment" : "consultation";
@@ -216,6 +219,11 @@ export async function sendBookingConfirmationEmail(params: {
       <p>You're booked for a ${label} with ${escapeHtml(artistName)}.</p>
       <p><strong>${fmtDateTime(startTime, timeZone)}</strong></p>
       <p>${button(confirmUrl, "Confirm I'll be there")}</p>
+      ${
+        holdHours
+          ? `<p><strong>Please confirm or pay your deposit within ${holdHours} hours to keep this time.</strong> If neither happens, the time is opened up again for other clients.</p>`
+          : ""
+      }
       <p style="color:#666;font-size:13px;">Can't make it? <a href="${confirmUrl}">Let ${escapeHtml(artistName)} know you need to reschedule</a>.</p>
       <p><a href="${calendarUrl}">Add to Google Calendar</a></p>
       ${depositBlock}
@@ -385,6 +393,26 @@ export async function sendAppointmentCancelledEmail(params: {
   });
 }
 
+export async function sendFlashHoldReleasedEmail(params: {
+  to: string;
+  artistName: string;
+  startTime: Date;
+  timeZone: string;
+  flashUrl: string | null;
+  log?: MessageLogContext;
+}) {
+  const { to, artistName, startTime, timeZone, flashUrl, log } = params;
+  await send({
+    to,
+    log,
+    subject: `Your flash booking with ${artistName} was released`,
+    html: `
+      <p>Your flash tattoo booking with ${escapeHtml(artistName)} on <strong>${fmtDateTime(startTime, timeZone)}</strong> wasn't confirmed and has no deposit paid, so the time has been opened up again.</p>
+      ${flashUrl ? `<p>If you still want it, you can book again:</p><p>${button(flashUrl, "Book again")}</p>` : ""}
+    `,
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Reschedule request — goes to the artist, not the client, when a client
 // says through their link that they can't make it.
@@ -470,11 +498,16 @@ export async function sendNewRequestToArtist(params: {
   priceHigh?: number | null;
   placement?: string | null;
   requestUrl: string;
+  /** The automatic estimate couldn't be made, so the artist sets the price. */
+  estimateFailed?: boolean;
 }) {
-  const { to, client, status, priceLow, priceHigh, placement, requestUrl } = params;
+  const { to, client, status, priceLow, priceHigh, placement, requestUrl, estimateFailed } = params;
   const who = clientDisplayName(client);
   const needsReview = status === "YELLOW_ARTIST_REVIEW";
   const hasRange = priceLow != null && priceHigh != null;
+  const noEstimateNote = estimateFailed
+    ? "<p>The automatic estimate couldn't be made for this one, so it has no price yet. Please set the price yourself.</p>"
+    : "";
 
   await send({
     to,
@@ -484,6 +517,7 @@ export async function sendNewRequestToArtist(params: {
     html: `
       <p>${escapeHtml(who)} sent you a tattoo request${placement ? ` (${escapeHtml(placement)})` : ""}.</p>
       ${hasRange ? `<p>Estimate: <strong>$${priceLow!.toFixed(0)}&ndash;$${priceHigh!.toFixed(0)}</strong></p>` : ""}
+      ${noEstimateNote}
       <p>${
         needsReview
           ? "It's waiting on you: approve the price, change it, or decline. The client can't book until you do."

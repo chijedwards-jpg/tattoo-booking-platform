@@ -27,7 +27,7 @@ export function FixPaymentButton({ label = "Update my card" }: { label?: string 
       <PrimaryButton onClick={handleClick} disabled={loading}>
         {loading ? "Opening…" : label}
       </PrimaryButton>
-      {error && <p className="mt-2 text-sm text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-ink-red">{error}</p>}
     </div>
   );
 }

@@ -68,12 +68,12 @@ export function ImportClients() {
       <p className="mt-1 text-sm text-grey">
         Nothing is sent to imported clients, and they aren&apos;t signed up for texts. Notes become your private notes.
       </p>
-      <label className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-sm text-paper">
+      <label className="focus-within:ring-2 focus-within:ring-ink-red mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-sm text-paper">
         <Upload size={14} /> {busy ? "Importing…" : "Choose CSV file"}
         <input
           type="file"
           accept=".csv,text/csv"
-          className="hidden"
+          className="sr-only"
           disabled={busy}
           onChange={(e) => {
             onFile(e.target.files?.[0]);
@@ -81,7 +81,7 @@ export function ImportClients() {
           }}
         />
       </label>
-      {error && <p className="mt-3 text-sm text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-ink-red">{error}</p>}
       {result && (
         <p className="mt-3 text-sm text-ink">
           Added {result.added} {result.added === 1 ? "client" : "clients"}.

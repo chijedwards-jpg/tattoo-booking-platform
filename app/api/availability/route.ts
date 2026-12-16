@@ -20,6 +20,8 @@ export async function GET(req: NextRequest) {
 
   const submission = await prisma.submission.findUnique({
     where: { id: submissionId },
+    // Never the stored photos: this runs on every time-picker load.
+    omit: { inspirationImages: true },
     include: { artist: { include: { availability: true, bookingRules: true, studio: STUDIO_COVER_SELECT } } },
   });
 

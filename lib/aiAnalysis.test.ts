@@ -1,4 +1,4 @@
-import { checkedImageRead, notesLookLikeInstructions } from "./aiAnalysis";
+import { checkedImageRead, notesLookLikeInstructions, geminiReplyText, parseJson, checkedLimitsMatched } from "./aiAnalysis";
 
 function assert(cond: boolean, msg: string) {
   if (!cond) throw new Error("FAIL: " + msg);
@@ -29,3 +29,23 @@ assert(throws(() => checkedImageRead({ detectedStyle: "Fine Line", estimatedHour
 assert(throws(() => checkedImageRead({ detectedStyle: "Fine Line", estimatedHours: 2, complexity: 0, confidence: 0.8 })), "detail level below 1 fails");
 assert(throws(() => checkedImageRead({ detectedStyle: "Fine Line", estimatedHours: 2, complexity: 4, confidence: 3 })), "confidence over 1 fails");
 assert(throws(() => checkedImageRead({ detectedStyle: "Fine Line", estimatedHours: "lots", complexity: 4, confidence: 0.8 })), "words for hours fail");
+
+assert(
+  geminiReplyText({ candidates: [{ content: { parts: [{ text: "thinking...", thought: true }, { text: "{\"a\":1}" }] } }] }) === "{\"a\":1}",
+  "a thinking part before the answer is skipped"
+);
+assert(geminiReplyText({ candidates: [] }) === null, "a reply with no answer gives nothing");
+assert(geminiReplyText({}) === null, "an empty reply gives nothing");
+assert(parseJson("```json\n{\"estimatedHours\": 2}\n```").estimatedHours === 2, "a fenced JSON answer still reads");
+assert(throws(() => parseJson("[1,2]")), "a list instead of an object fails");
+assert(throws(() => parseJson("Sorry, I can't help")), "prose instead of JSON fails");
+
+{
+
+  const limits = ["Portraits", "Realism"];
+  const got = checkedLimitsMatched({ matchesArtistLimits: ["portraits", "skulls", 3] }, limits);
+  assert(got !== null && got.length === 1 && got[0] === "Portraits", "only the artist's own entries count");
+  assert(checkedLimitsMatched({}, limits) === null, "no answer means unchecked");
+  assert(checkedLimitsMatched({ matchesArtistLimits: "none" }, limits) === null, "a non-list answer means unchecked");
+  assert(checkedLimitsMatched({ matchesArtistLimits: [] }, []) === null, "no limits means nothing was checked");
+}
