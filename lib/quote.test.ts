@@ -36,6 +36,7 @@ const simple: AiAnalysisResult = {
   colorVsBW: "black_grey",
   needsConsultation: false,
   consultationReason: null,
+  notesFlagged: false,
 };
 
 {
@@ -74,6 +75,13 @@ const simple: AiAnalysisResult = {
   const q = quoteRequest({ ...simple, estimatedHours: 8 }, { placement: "back", referenceFreedom: 0 }, settings);
   assert(q.routing === "RED_CONSULTATION_REQUIRED", "a very long piece needs a consultation");
   assert(q.reasons.length === 1 && q.reasons[0].includes("cutoff"), "one reason, the consultation cutoff");
+}
+
+{
+  const q = quoteRequest({ ...simple, notesFlagged: true }, { placement: "forearm", referenceFreedom: 20 }, settings);
+  assert(q.routing === "YELLOW_ARTIST_REVIEW", "notes that try to steer the estimate never auto-book");
+  assert(!q.showClientPrice, "and the client sees no price until the artist looks");
+  assert(q.reasons.some((r) => r.includes("notes tried")), "the reason names the notes");
 }
 
 console.log("All quote checks passed.");

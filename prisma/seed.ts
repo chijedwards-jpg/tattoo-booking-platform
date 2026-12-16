@@ -1,9 +1,19 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { randomBytes } from "node:crypto";
 
 const prisma = new PrismaClient();
 
-const DEMO_PASSWORD = "demo1234"; // for testing the login page against this seeded account
+// The demo artist's password is never written in this file, because the
+// code is public. Set SEED_DEMO_PASSWORD when you run the seed on your own
+// test database; otherwise a random one is made and printed once, so the
+// account can only be signed in to by whoever ran the seed.
+const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD || randomBytes(18).toString("base64url");
+
+if (process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production") {
+  console.error("Refusing to seed a demo artist into a production database.");
+  process.exit(1);
+}
 
 async function main() {
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
@@ -65,7 +75,11 @@ async function main() {
     ],
   });
   console.log("Seeded availability blocks");
-  console.log(`\nDemo login: demo@example.com / ${DEMO_PASSWORD}`);
+  console.log(
+    process.env.SEED_DEMO_PASSWORD
+      ? "\nDemo login: demo@example.com with the password you set in SEED_DEMO_PASSWORD"
+      : `\nDemo login: demo@example.com / ${DEMO_PASSWORD} (random, shown only this once)`
+  );
 }
 
 main()

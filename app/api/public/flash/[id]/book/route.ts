@@ -10,7 +10,6 @@ import { sendBookingConfirmationEmail, sendNewBookingToArtist } from "@/lib/emai
 import {
   bookingConfirmationText,
   newBookingArtistText,
-  smsConsentUpdate,
   textArtist,
   textClient,
 } from "@/lib/sms";
@@ -19,6 +18,7 @@ import { newClientToken, clientLink, appUrl } from "@/lib/reminders";
 import { bookWithArtistLock, SlotTakenError } from "@/lib/bookingLock";
 import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 import { INVITE_COOKIE, recordInvite } from "@/lib/loyalty";
+import { findOrCreateClientFromForm } from "@/lib/clientRecord";
 
 const BookingSchema = z.object({
   clientEmail: z.string().trim().email("Please enter a valid email").max(200),
@@ -104,19 +104,11 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
         if (claimed.count === 0) throw new AlreadyClaimedError();
       }
 
-      const client = await tx.client.upsert({
-        where: { email: input.clientEmail },
-        update: {
-          name: input.clientName,
-          phone: input.clientPhone,
-          ...smsConsentUpdate(input.clientPhone, input.textConsent),
-        },
-        create: {
-          email: input.clientEmail,
-          name: input.clientName,
-          phone: input.clientPhone,
-          ...smsConsentUpdate(input.clientPhone, input.textConsent),
-        },
+      const client = await findOrCreateClientFromForm(tx, {
+        email: input.clientEmail,
+        name: input.clientName,
+        phone: input.clientPhone,
+        textConsent: input.textConsent,
       });
 
       const submission = await tx.submission.create({

@@ -4,11 +4,12 @@ import { prisma } from "@/lib/db";
 import { analyzeInspirationImage } from "@/lib/aiAnalysis";
 import { quoteRequest } from "@/lib/quote";
 import { sendSubmissionReceivedEmail, sendNewRequestToArtist } from "@/lib/email";
-import { newRequestArtistText, smsConsentUpdate, textArtist } from "@/lib/sms";
+import { newRequestArtistText, textArtist } from "@/lib/sms";
 import { appUrl } from "@/lib/reminders";
 import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { INVITE_COOKIE, recordInvite } from "@/lib/loyalty";
+import { findOrCreateClientFromForm } from "@/lib/clientRecord";
 
 // ~8MB of actual image data, base64-encoded (base64 runs ~4/3 the size of
 // the original bytes) — generous for a phone photo, but bounds how much a
@@ -144,19 +145,11 @@ export async function POST(req: NextRequest) {
   // Only now that the request is valid and analyzed — a rejected request
   // shouldn't leave a client with no requests in the artist's Clients list.
 
-  const client = await prisma.client.upsert({
-    where: { email: input.clientEmail },
-    update: {
-      name: input.clientName,
-      phone: input.clientPhone,
-      ...smsConsentUpdate(input.clientPhone, input.textConsent),
-    },
-    create: {
-      email: input.clientEmail,
-      name: input.clientName,
-      phone: input.clientPhone,
-      ...smsConsentUpdate(input.clientPhone, input.textConsent),
-    },
+  const client = await findOrCreateClientFromForm(prisma, {
+    email: input.clientEmail,
+    name: input.clientName,
+    phone: input.clientPhone,
+    textConsent: input.textConsent,
   });
 
   // A friend who came in through a client's invite link earns that client a
@@ -184,6 +177,7 @@ export async function POST(req: NextRequest) {
       aiRawAnalysis: {
         needsConsultation: aiResult.needsConsultation,
         consultationReason: aiResult.consultationReason,
+        notesFlagged: aiResult.notesFlagged,
       },
 
       estimatedPriceLow: estimate.priceLow,

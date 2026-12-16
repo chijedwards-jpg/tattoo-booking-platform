@@ -8,6 +8,7 @@ import ReviewActions from "./ReviewActions";
 import DepositStatus from "./DepositStatus";
 import DeleteSubmissionButton from "./DeleteSubmissionButton";
 import { placementLabel, sizeLabel } from "@/lib/placements";
+import { requestDeleteVerdict } from "@/lib/bookingStatus";
 
 export const dynamic = "force-dynamic";
 
@@ -42,8 +43,9 @@ export default async function SubmissionDetailPage(
     (submission.appointment.status === "COMPLETED" ||
       (submission.appointment.status === "SCHEDULED" && submission.appointment.endTime <= new Date()));
 
-  const consultationReason = (submission.aiRawAnalysis as { consultationReason?: string | null } | null)
-    ?.consultationReason;
+  const raw = submission.aiRawAnalysis as { consultationReason?: string | null; notesFlagged?: boolean } | null;
+  const consultationReason = raw?.consultationReason;
+  const notesFlagged = raw?.notesFlagged === true;
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -95,6 +97,16 @@ export default async function SubmissionDetailPage(
             Why a consultation was suggested
           </p>
           <p className="mt-1 text-sm text-ink">{consultationReason}</p>
+        </div>
+      )}
+
+      {notesFlagged && (
+        <div className="mt-6">
+          <p className="font-mono text-[11px] uppercase tracking-wide text-grey">Why it waited for you</p>
+          <p className="mt-1 text-sm text-ink">
+            The client&apos;s notes tried to set the price or give the estimator instructions. The estimate comes
+            from the photos only, so the notes didn&apos;t change it, but check it before you approve.
+          </p>
         </div>
       )}
 
@@ -171,7 +183,13 @@ export default async function SubmissionDetailPage(
         />
       )}
 
-      <DeleteSubmissionButton submissionId={submission.id} />
+      {submission.appointment && requestDeleteVerdict(submission.appointment.status) === "keep_record" ? (
+        <p className="mt-6 text-xs text-grey">
+          This request has a finished or no-show appointment, so it stays as your record of it.
+        </p>
+      ) : (
+        <DeleteSubmissionButton submissionId={submission.id} />
+      )}
     </div>
   );
 }

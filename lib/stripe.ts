@@ -61,6 +61,8 @@ export async function createSubscriptionCheckoutSession(params: {
   email: string;
   stripeCustomerId: string | null;
   interval?: PlanInterval;
+  /** False for an artist who has had a plan before: the trial is for the first plan only. */
+  withTrial?: boolean;
 }): Promise<string> {
   const appUrl = process.env.APP_URL ?? "http://localhost:3000";
   const yearly = params.interval === "year" && yearlyPlanAvailable();
@@ -76,13 +78,51 @@ export async function createSubscriptionCheckoutSession(params: {
     ...(params.stripeCustomerId
       ? { customer: params.stripeCustomerId }
       : { customer_email: params.email }),
-    subscription_data: { trial_period_days: TRIAL_PERIOD_DAYS },
+    ...(params.withTrial === false ? {} : { subscription_data: { trial_period_days: TRIAL_PERIOD_DAYS } }),
     success_url: `${appUrl}/api/billing/confirm?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${appUrl}/dashboard`,
   });
 
   if (!session.url) throw new Error("Stripe did not return a checkout URL");
   return session.url;
+}
+
+/**
+ * Statuses of every subscription this Stripe customer has, newest first.
+ * Read from Stripe itself rather than our stored copy, which can lag behind
+ * a webhook.
+ */
+export async function customerSubscriptionStatuses(stripeCustomerId: string): Promise<string[]> {
+  const list = await getStripe().subscriptions.list({ customer: stripeCustomerId, status: "all", limit: 20 });
+  return list.data.map((s) => s.status);
+}
+
+/**
+ * Where an artist with a declined or unfinished payment should go to fix it:
+ * the open bill's own payment page when there is one (paying it with a new
+ * card brings the plan back), otherwise Stripe's billing portal to update
+ * the card on file. Never a new checkout, which would bill them twice.
+ */
+export async function paymentFixUrl(stripeCustomerId: string, stripeSubscriptionId: string | null): Promise<string> {
+  if (stripeSubscriptionId) {
+    try {
+      const sub = await getStripe().subscriptions.retrieve(stripeSubscriptionId, { expand: ["latest_invoice"] });
+      const invoice = sub.latest_invoice;
+      const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
+      if (
+        customerId === stripeCustomerId &&
+        invoice &&
+        typeof invoice !== "string" &&
+        invoice.status === "open" &&
+        invoice.hosted_invoice_url
+      ) {
+        return invoice.hosted_invoice_url;
+      }
+    } catch (err) {
+      console.error("Couldn't look up the open bill; using the billing portal instead:", err);
+    }
+  }
+  return createBillingPortalSession(stripeCustomerId);
 }
 
 export async function createBillingPortalSession(stripeCustomerId: string): Promise<string> {

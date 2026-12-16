@@ -25,6 +25,16 @@ export function SubscribeButton({
         body: JSON.stringify({ interval }),
       });
       const body = await res.json().catch(() => ({}));
+      // Already has a plan (say, a declined card): fix that one instead of
+      // starting a second, which would bill twice.
+      if (res.status === 409 && body.fixPayment) {
+        const fix = await fetch("/api/billing/fix-payment", { method: "POST" });
+        const fixBody = await fix.json().catch(() => ({}));
+        if (fix.ok && fixBody.url) {
+          window.location.href = fixBody.url;
+          return;
+        }
+      }
       if (!res.ok || !body.url) throw new Error(body.error ?? "Could not start checkout.");
       window.location.href = body.url;
     } catch (err) {

@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { hasActiveSubscriptionAccess, yearlyPlanLabel } from "@/lib/stripe";
 import { effectiveSubscriptionStatus, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 import { SubscribeButton } from "./SubscribeButton";
+import { FixPaymentButton } from "./FixPaymentButton";
+import { paywallKind } from "@/lib/billingState";
 import { TimeZoneAutoDetect } from "./TimeZoneAutoDetect";
 import DashboardNav from "./DashboardNav";
 import MobileNav from "./MobileNav";
@@ -20,22 +22,48 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // (including children, which assume a usable account), just the paywall.
   // A studio member is let in on the studio owner's plan.
   if (!hasActiveSubscriptionAccess(effectiveSubscriptionStatus(artist))) {
-    const yearlyLabel = await yearlyPlanLabel();
+    const kind = paywallKind(artist);
+    const yearlyLabel = kind === "fix_payment" ? null : await yearlyPlanLabel();
     return (
       <main className="flex min-h-screen items-center justify-center bg-paper px-6 text-ink">
         <div className="w-full max-w-sm text-center">
-          <h1 className="font-display text-2xl text-ink">Subscribe to continue</h1>
-          <p className="mt-2 text-sm text-grey">
-            {artist.stripeSubscriptionStatus === "canceled"
-              ? "Your subscription was canceled. Resubscribe to get back into your dashboard."
-              : "Start your 14-day free trial to set up your booking page and dashboard."}
-          </p>
-          <div className="mt-6 flex flex-col items-center gap-3">
-            <SubscribeButton label="Start free trial — $29/mo after" />
-            {yearlyLabel && (
-              <SubscribeButton quiet interval="year" label={`Or pay yearly — ${yearlyLabel} after the trial`} />
-            )}
-          </div>
+          {kind === "fix_payment" ? (
+            <>
+              <h1 className="font-display text-2xl text-ink">Your payment didn&apos;t go through</h1>
+              <p className="mt-2 text-sm text-grey">
+                Your card was declined, so your dashboard is paused. Update your card to pay the open bill and
+                get back in. Your plan stays the same and you won&apos;t be charged twice.
+              </p>
+              <div className="mt-6 flex flex-col items-center gap-3">
+                <FixPaymentButton />
+              </div>
+            </>
+          ) : (
+            <>
+              <h1 className="font-display text-2xl text-ink">Subscribe to continue</h1>
+              <p className="mt-2 text-sm text-grey">
+                {kind === "resubscribe"
+                  ? "Your subscription has ended. Resubscribe to get back into your dashboard."
+                  : "Start your 14-day free trial to set up your booking page and dashboard."}
+              </p>
+              <div className="mt-6 flex flex-col items-center gap-3">
+                <SubscribeButton
+                  label={kind === "resubscribe" ? "Resubscribe — $29/mo" : "Start free trial — $29/mo after"}
+                />
+                {yearlyLabel && (
+                  <SubscribeButton
+                    quiet
+                    interval="year"
+                    label={
+                      kind === "resubscribe"
+                        ? `Or pay yearly — ${yearlyLabel}`
+                        : `Or pay yearly — ${yearlyLabel} after the trial`
+                    }
+                  />
+                )}
+              </div>
+            </>
+          )}
           <div className="mt-4 flex justify-center">
             <LogoutButton className="text-sm text-grey underline hover:text-ink" />
           </div>

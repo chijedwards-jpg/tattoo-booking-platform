@@ -87,10 +87,16 @@ export function quoteRequest(ai: AiAnalysisResult, request: QuoteRequest, settin
   // The artist's "approve every estimate" setting: a request that would
   // auto-book waits for their OK instead, and the client sees no price
   // until they give it.
+  //
+  // Notes that try to steer the estimate (or talk to the estimator) can't
+  // move the price, which comes from the photos alone, but they also never
+  // book on their own: the artist looks first, and the client sees no price
+  // until then.
   const approvalForAll = rules.requireApprovalForAll;
+  const holdForArtist = approvalForAll || ai.notesFlagged;
   const routing: RoutingDecision =
-    approvalForAll && autoRouting === "GREEN_AUTO_BOOKABLE" ? "YELLOW_ARTIST_REVIEW" : autoRouting;
-  const showClientPrice = !(approvalForAll && routing === "YELLOW_ARTIST_REVIEW");
+    holdForArtist && autoRouting === "GREEN_AUTO_BOOKABLE" ? "YELLOW_ARTIST_REVIEW" : autoRouting;
+  const showClientPrice = !(holdForArtist && routing === "YELLOW_ARTIST_REVIEW");
 
   const reasons: string[] = [];
   const mins = estimate.adjustedHours * 60;
@@ -117,6 +123,9 @@ export function quoteRequest(ai: AiAnalysisResult, request: QuoteRequest, settin
     reasons.push(
       `The client asked for ${request.referenceFreedom}% artist's interpretation, over your ${rules.referenceFreedomMaxForAutoBook}% auto-book limit.`
     );
+  }
+  if (ai.notesFlagged) {
+    reasons.push("The client's notes tried to set the price or give the estimator instructions, so it waits for your OK.");
   }
   if (approvalForAll && autoRouting === "GREEN_AUTO_BOOKABLE") {
     reasons.push("You've set every estimate to wait for your OK.");
