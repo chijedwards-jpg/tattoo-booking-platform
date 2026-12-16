@@ -102,6 +102,15 @@ export default async function OverviewPage() {
           <span className="text-ink-red underline">Start the test →</span>
         </Link>
       )}
+      {priceTested > 0 && (
+        <Link
+          href="/dashboard/try-estimate"
+          className="mt-4 block rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink hover:border-ink-red/40"
+        >
+          <strong>Want to double-check your prices?</strong> Try an estimate on any photo and see exactly what a client
+          would be quoted. <span className="text-ink-red underline">Try one →</span>
+        </Link>
+      )}
 
       <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <StatCard label="Submissions" value={total} />

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { analyzeInspirationImage } from "@/lib/aiAnalysis";
-import { calculateEstimate, decideRouting, calculateDeposit } from "@/lib/pricingEngine";
+import { quoteRequest } from "@/lib/quote";
 import { sendSubmissionReceivedEmail, sendNewRequestToArtist } from "@/lib/email";
 import { newRequestArtistText, smsConsentUpdate, textArtist } from "@/lib/sms";
 import { appUrl } from "@/lib/reminders";
@@ -126,56 +126,19 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // --- Calculate price estimate ---------------------------------------------
+  // --- Price, routing and deposit (shared with the artist's Try an estimate page)
 
-  const estimate = calculateEstimate(
+  const quote = quoteRequest(
     aiResult,
+    { placement: input.placement, referenceFreedom: input.referenceFreedom },
     {
-      hourlyRate: artist.pricingConfig.hourlyRate,
-      minimumPrice: artist.pricingConfig.minimumPrice,
-      rangeSpreadPct: artist.pricingConfig.rangeSpreadPct,
-    },
-    artist.styles.map((s) => ({ name: s.name, multiplier: s.multiplier })),
-    artist.pricingConfig.styleMultiplierMode
-  );
-
-  // --- Check artist restrictions --------------------------------------------
-
-  const placementRestricted = artist.restrictions.some(
-    (r) => r.type === "PLACEMENT" && r.value.toLowerCase() === input.placement.toLowerCase()
-  );
-  const styleRestricted = artist.restrictions.some(
-    (r) => r.type === "STYLE" && r.value.toLowerCase() === aiResult.detectedStyle.toLowerCase()
-  );
-
-  // --- Decide routing ---------------------------------------------------------
-
-  const autoRouting = decideRouting(
-    {
-      estimatedHours: estimate.adjustedHours,
-      complexity: aiResult.complexity,
-      aiConfidence: aiResult.confidence,
-      referenceFreedom: input.referenceFreedom,
-      placementRestricted,
-      styleRestricted,
-      subjectMatterRestricted: false, // no subject-matter detection yet
-      commentNeedsConsultation: aiResult.needsConsultation,
-    },
-    {
-      maxAutoBookDurationMins: artist.bookingRules.maxAutoBookDurationMins,
-      maxAutoBookComplexity: artist.bookingRules.maxAutoBookComplexity,
-      minAiConfidence: artist.bookingRules.minAiConfidence,
-      referenceFreedomMaxForAutoBook: artist.bookingRules.referenceFreedomMaxForAutoBook,
-      requireConsultAboveDurationMins: artist.bookingRules.requireConsultAboveDurationMins,
+      pricing: artist.pricingConfig,
+      rules: artist.bookingRules,
+      styles: artist.styles.map((s) => ({ name: s.name, multiplier: s.multiplier })),
+      restrictions: artist.restrictions,
     }
   );
-
-  // The artist's "approve every estimate" setting: a request that would
-  // auto-book waits for their OK instead, and the client sees no price
-  // until they give it.
-  const approvalForAll = artist.bookingRules.requireApprovalForAll;
-  const routing = approvalForAll && autoRouting === "GREEN_AUTO_BOOKABLE" ? "YELLOW_ARTIST_REVIEW" : autoRouting;
-  const showClientPrice = !(approvalForAll && routing === "YELLOW_ARTIST_REVIEW");
+  const { estimate, routing, showClientPrice } = quote;
 
   // --- Find or create client ----------------------------------------------
   // Only now that the request is valid and analyzed — a rejected request
@@ -284,7 +247,7 @@ export async function POST(req: NextRequest) {
       : null,
     deposit: showClientPrice
       ? {
-          amount: calculateDeposit(artist.pricingConfig, estimate.priceLow),
+          amount: quote.depositAmount,
           instructions: artist.pricingConfig.depositInstructions,
         }
       : null,
