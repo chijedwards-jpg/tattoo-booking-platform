@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { BOOKABLE_STATUSES } from "@/lib/bookingStatus";
 import { calculateDeposit } from "@/lib/pricingEngine";
-import { acceptsClientBookings } from "@/lib/subscriptionAccess";
+import { acceptsClientBookings, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 
 /**
  * Unauthenticated lookup used by the /book/[id] page — clients don't have
@@ -25,7 +25,15 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
       artistOverridePriceLow: true,
       artistOverridePriceHigh: true,
       artistOverrideHours: true,
-      artist: { select: { pricingConfig: true, slug: true, stripeSubscriptionStatus: true } },
+      artist: {
+        select: {
+          pricingConfig: true,
+          slug: true,
+          stripeSubscriptionStatus: true,
+          studio: STUDIO_COVER_SELECT,
+          bookingRules: { select: { requireApprovalForAll: true } },
+        },
+      },
       appointment: {
         select: { startTime: true, type: true, depositPaid: true, depositAmount: true },
       },
@@ -36,7 +44,11 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const priceLow = submission.artistOverridePriceLow ?? submission.estimatedPriceLow;
+  // With "approve every estimate" on, a request waiting for the artist's
+  // review shows no price, even to someone holding its link.
+  const priceHidden =
+    submission.status === "YELLOW_ARTIST_REVIEW" && submission.artist.bookingRules?.requireApprovalForAll === true;
+  const priceLow = priceHidden ? null : submission.artistOverridePriceLow ?? submission.estimatedPriceLow;
   const artistOpen = acceptsClientBookings(submission.artist);
 
   return NextResponse.json({
@@ -44,9 +56,9 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
     status: submission.status,
     placement: submission.placement,
     detectedStyle: submission.aiDetectedStyle,
-    hours: submission.artistOverrideHours ?? submission.estimatedHours,
+    hours: priceHidden ? null : submission.artistOverrideHours ?? submission.estimatedHours,
     priceLow,
-    priceHigh: submission.artistOverridePriceHigh ?? submission.estimatedPriceHigh,
+    priceHigh: priceHidden ? null : submission.artistOverridePriceHigh ?? submission.estimatedPriceHigh,
     bookable: BOOKABLE_STATUSES.includes(submission.status) && artistOpen,
     artistOpen,
     deposit:

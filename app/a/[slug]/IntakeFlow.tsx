@@ -33,8 +33,10 @@ type StepKey = (typeof STEP_KEYS)[number];
 interface SubmissionResult {
   submissionId: string;
   status: "GREEN_AUTO_BOOKABLE" | "YELLOW_ARTIST_REVIEW" | "RED_CONSULTATION_REQUIRED";
-  estimate: { priceLow: number; priceHigh: number; hours: number };
-  deposit: { amount: number; instructions: string | null };
+  // Null while the artist's "approve every estimate" setting holds the
+  // price back for their review (only on YELLOW results).
+  estimate: { priceLow: number; priceHigh: number; hours: number } | null;
+  deposit: { amount: number; instructions: string | null } | null;
   detectedStyle: string;
 }
 
@@ -757,8 +759,8 @@ function BookingStep({ result, artistName }: { result: SubmissionResult; artistN
       <BookedConfirmation
         slot={booked}
         title={`Tattoo with ${artistName}`}
-        depositAmount={result.deposit.amount}
-        depositInstructions={result.deposit.instructions}
+        depositAmount={result.deposit!.amount}
+        depositInstructions={result.deposit!.instructions}
       />
     );
   }
@@ -773,10 +775,10 @@ function BookingStep({ result, artistName }: { result: SubmissionResult; artistN
       <Card>
         <p className="font-mono text-[11px] uppercase tracking-wide text-grey">Estimated price</p>
         <p className="mt-1 font-display text-2xl text-ink">
-          ${result.estimate.priceLow.toFixed(0)}–${result.estimate.priceHigh.toFixed(0)}
+          ${result.estimate!.priceLow.toFixed(0)}–${result.estimate!.priceHigh.toFixed(0)}
         </p>
         <p className="mt-3 font-mono text-[11px] uppercase tracking-wide text-grey">Estimated time</p>
-        <p className="mt-1 text-ink">{result.estimate.hours.toFixed(1)} hours</p>
+        <p className="mt-1 text-ink">{result.estimate!.hours.toFixed(1)} hours</p>
       </Card>
 
       <div>

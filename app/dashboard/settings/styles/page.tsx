@@ -35,8 +35,21 @@ export default async function StylesSettingsPage() {
         <StyleMultiplierModeToggle mode={mode} />
       </div>
       <Link
+        href="/dashboard/settings/styles/price-test"
+        className="mt-6 flex items-center justify-between gap-4 rounded-2xl border border-ink-red/40 bg-card p-5 transition-colors hover:border-ink-red"
+      >
+        <div>
+          <p className="font-medium text-ink">Test your prices on your own tattoos</p>
+          <p className="mt-0.5 text-sm text-grey">
+            Add 5 to 10 tattoos you&apos;ve done and what you charged. See how close the estimates get, and the settings
+            adjust to match.
+          </p>
+        </div>
+        <ChevronRight size={18} className="shrink-0 text-grey" />
+      </Link>
+      <Link
         href="/dashboard/settings/styles/calibrate"
-        className="mt-6 flex items-center justify-between gap-4 rounded-2xl border border-line bg-card p-5 transition-colors hover:border-ink/40"
+        className="mt-3 flex items-center justify-between gap-4 rounded-2xl border border-line bg-card p-5 transition-colors hover:border-ink/40"
       >
         <div>
           <p className="font-medium text-ink">Calibrate from examples</p>

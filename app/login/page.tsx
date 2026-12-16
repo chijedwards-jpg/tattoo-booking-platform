@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { currentJoinNext } from "@/lib/joinRedirect";
 import { Field, PrimaryButton, inputClass } from "../ui";
 
 export default function LoginPage() {
@@ -25,7 +26,7 @@ export default function LoginPage() {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error ?? "Something went wrong.");
       }
-      router.push("/dashboard");
+      router.push(currentJoinNext() ?? "/dashboard");
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");

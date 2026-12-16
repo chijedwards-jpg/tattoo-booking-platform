@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cardDepositsOn } from "@/lib/stripeConnect";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { BOOKABLE_STATUSES } from "@/lib/bookingStatus";
@@ -9,7 +10,7 @@ import { bookingConfirmationText, newBookingArtistText, textArtist, textClient }
 import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
 import { newClientToken, clientLink, appUrl } from "@/lib/reminders";
 import { findOpenSlots } from "@/lib/slots";
-import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE } from "@/lib/subscriptionAccess";
+import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 import { bookWithArtistLock, SlotTakenError } from "@/lib/bookingLock";
 
 class AlreadyBookedError extends Error {}
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest) {
     where: { id: submissionId },
     include: {
       client: true,
-      artist: { include: { bookingRules: true, pricingConfig: true, availability: true } },
+      artist: { include: { bookingRules: true, pricingConfig: true, availability: true, studio: STUDIO_COVER_SELECT } },
     },
   });
 
@@ -191,6 +192,10 @@ export async function POST(req: NextRequest) {
       depositAmount,
       depositInstructions: submission.artist.pricingConfig.depositInstructions,
       confirmUrl: clientLink(appointment.clientToken!),
+      consentUrl: (await prisma.consentForm.findFirst({ where: { artistId: submission.artistId, enabled: true }, select: { id: true } }))
+        ? `${clientLink(appointment.clientToken!)}/consent`
+        : null,
+      payByCard: cardDepositsOn(submission.artist),
       log: {
         artistId: submission.artistId,
         clientId: submission.clientId,

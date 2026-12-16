@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cardDepositsOn } from "@/lib/stripeConnect";
 import { prisma } from "@/lib/db";
 import { sendHealedCheckInEmail, sendReminderEmail, sendReviewRequestEmail } from "@/lib/email";
 import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
@@ -74,7 +75,11 @@ export async function GET(req: NextRequest) {
 
     const depositDue =
       appt.type === "TATTOO" && !appt.depositPaid && appt.depositAmount != null && appt.depositAmount > 0
-        ? { amount: appt.depositAmount, instructions: appt.artist.pricingConfig?.depositInstructions ?? null }
+        ? {
+            amount: appt.depositAmount,
+            instructions: appt.artist.pricingConfig?.depositInstructions ?? null,
+            payByCard: cardDepositsOn(appt.artist),
+          }
         : null;
 
     try {

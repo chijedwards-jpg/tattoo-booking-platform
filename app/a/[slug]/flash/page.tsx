@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { ChevronLeft } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatFlashDuration, isFlashBookable } from "@/lib/flash";
-import { acceptsClientBookings } from "@/lib/subscriptionAccess";
+import { acceptsClientBookings, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 import NotTakingBookings from "../NotTakingBookings";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +30,7 @@ export default async function FlashGalleryPage(props: { params: Promise<{ slug: 
       name: true,
       slug: true,
       stripeSubscriptionStatus: true,
+      studio: STUDIO_COVER_SELECT,
       flashDesigns: {
         where: { active: true },
         orderBy: { createdAt: "desc" },

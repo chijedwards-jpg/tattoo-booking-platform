@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Field, PrimaryButton, inputClass } from "../ui";
+import { currentJoinNext } from "@/lib/joinRedirect";
 
 export default function SignupPage() {
   // The site's own address, filled in once the page is in the browser so the
@@ -36,10 +37,25 @@ export default function SignupPage() {
         throw new Error(body.error ?? "Something went wrong.");
       }
 
+      // Joining a studio: the studio owner's plan covers them, so they skip
+      // starting a plan of their own.
+      const joinNext = currentJoinNext();
+      if (joinNext) {
+        window.location.href = joinNext;
+        return;
+      }
+
       // Account exists now, but isn't usable until a subscription (even a
       // trialing one) is attached — send them straight into Stripe Checkout
       // rather than dropping them on a dashboard they can't access yet.
-      const checkoutRes = await fetch("/api/billing/checkout", { method: "POST" });
+      // The home page's "pay yearly" link adds ?plan=year; the server falls
+      // back to monthly if the yearly plan isn't set up.
+      const interval = new URLSearchParams(window.location.search).get("plan") === "year" ? "year" : "month";
+      const checkoutRes = await fetch("/api/billing/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ interval }),
+      });
       const checkoutBody = await checkoutRes.json().catch(() => ({}));
       if (!checkoutRes.ok || !checkoutBody.url) {
         throw new Error(checkoutBody.error ?? "Could not start checkout.");

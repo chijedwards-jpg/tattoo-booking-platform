@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import IntakeFlow from "./IntakeFlow";
 import { isFlashBookable } from "@/lib/flash";
-import { acceptsClientBookings } from "@/lib/subscriptionAccess";
+import { acceptsClientBookings, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 import NotTakingBookings from "./NotTakingBookings";
 import RememberInvite from "./RememberInvite";
 import { isInviteCode } from "@/lib/loyalty";
@@ -40,6 +40,7 @@ export default async function ArtistIntakePage(
     include: {
       pricingConfig: true,
       bookingRules: true,
+      studio: STUDIO_COVER_SELECT,
       portfolioImages: { orderBy: { createdAt: "desc" }, select: { id: true } },
       flashDesigns: {
         where: { active: true },

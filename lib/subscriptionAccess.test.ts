@@ -1,4 +1,4 @@
-import { acceptsClientBookings } from "./subscriptionAccess";
+import { acceptsClientBookings, effectiveSubscriptionStatus } from "./subscriptionAccess";
 
 function assert(cond: boolean, msg: string) {
   if (!cond) throw new Error("FAIL: " + msg);
@@ -16,3 +16,14 @@ assert(!open("canceled"), "canceled artist is closed");
 assert(!open("unpaid"), "unpaid artist is closed");
 assert(!open("incomplete_expired"), "expired checkout is closed");
 assert(open(null, "demo-artist"), "the demo page is always open");
+
+// Studio plan: a member is covered by the studio owner's plan.
+{
+  const studio = (status: string | null) => ({ owner: { stripeSubscriptionStatus: status } });
+  assert(effectiveSubscriptionStatus({ stripeSubscriptionStatus: null, studio: studio("active") }) === "active", "member with no plan uses the owner's active plan");
+  assert(effectiveSubscriptionStatus({ stripeSubscriptionStatus: "active", studio: studio("canceled") }) === "active", "a member's own active plan isn't dragged down by the owner's");
+  assert(effectiveSubscriptionStatus({ stripeSubscriptionStatus: "canceled", studio: studio("trialing") }) === "trialing", "owner's trial covers a member whose own plan was canceled");
+  assert(effectiveSubscriptionStatus({ stripeSubscriptionStatus: "past_due", studio: null }) === "past_due", "no studio: own status");
+  assert(acceptsClientBookings({ slug: "x", stripeSubscriptionStatus: null, studio: studio("active") }), "member's booking page opens on the owner's plan");
+  assert(!acceptsClientBookings({ slug: "x", stripeSubscriptionStatus: null, studio: studio("canceled") }), "member's page closes when the owner's plan ends");
+}

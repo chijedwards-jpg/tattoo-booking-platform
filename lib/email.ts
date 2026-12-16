@@ -165,10 +165,26 @@ export async function sendBookingConfirmationEmail(params: {
   depositAmount?: number | null;
   depositInstructions?: string | null;
   confirmUrl: string;
+  /** The artist takes card deposits: link to the appointment page's pay button. */
+  payByCard?: boolean;
+  /** The artist asks for a signed consent form: link to the signing page. */
+  consentUrl?: string | null;
   log?: MessageLogContext;
 }) {
-  const { to, artistName, type, startTime, endTime, timeZone, depositAmount, depositInstructions, confirmUrl, log } =
-    params;
+  const {
+    to,
+    artistName,
+    type,
+    startTime,
+    endTime,
+    timeZone,
+    depositAmount,
+    depositInstructions,
+    confirmUrl,
+    payByCard,
+    consentUrl,
+    log,
+  } = params;
   const label = type === "TATTOO" ? "tattoo appointment" : "consultation";
   const calendarUrl = googleCalendarUrl({
     title: type === "TATTOO" ? "Tattoo appointment" : "Consultation",
@@ -180,7 +196,14 @@ export async function sendBookingConfirmationEmail(params: {
     type === "TATTOO" && depositAmount != null && depositAmount > 0
       ? `
         <p><strong>Deposit due: $${depositAmount.toFixed(0)}</strong></p>
-        <p>${depositInstructions ? escapeHtml(depositInstructions) : "Your artist will follow up with payment details."}</p>
+        ${payByCard ? `<p>${button(confirmUrl, "Pay deposit by card")}</p>` : ""}
+        <p>${
+          depositInstructions
+            ? escapeHtml(depositInstructions)
+            : payByCard
+              ? ""
+              : "Your artist will follow up with payment details."
+        }</p>
         <p style="color:#666;font-size:13px;">Your slot is held, but not confirmed until the artist marks your deposit as received.</p>
       `
       : "";
@@ -196,6 +219,11 @@ export async function sendBookingConfirmationEmail(params: {
       <p style="color:#666;font-size:13px;">Can't make it? <a href="${confirmUrl}">Let ${escapeHtml(artistName)} know you need to reschedule</a>.</p>
       <p><a href="${calendarUrl}">Add to Google Calendar</a></p>
       ${depositBlock}
+      ${
+        consentUrl && type === "TATTOO"
+          ? `<p>${escapeHtml(artistName)} asks you to <a href="${consentUrl}">sign their consent form</a> before your appointment.</p>`
+          : ""
+      }
     `,
   });
 }
@@ -215,7 +243,7 @@ export async function sendReminderEmail(params: {
   daysUntil: number;
   confirmed: boolean;
   confirmUrl: string;
-  depositDue?: { amount: number; instructions: string | null } | null;
+  depositDue?: { amount: number; instructions: string | null; payByCard?: boolean } | null;
   log?: MessageLogContext;
 }) {
   const { to, artistName, type, startTime, timeZone, daysUntil, confirmed, confirmUrl, depositDue, log } = params;
@@ -232,7 +260,7 @@ export async function sendReminderEmail(params: {
   const depositBlock = depositDue
     ? `<p><strong>Your $${depositDue.amount.toFixed(0)} deposit hasn't been marked received yet.</strong> ${
         depositDue.instructions ? escapeHtml(depositDue.instructions) : ""
-      }</p>`
+      }${depositDue.payByCard ? ` <a href="${confirmUrl}">Pay it by card</a>.` : ""}</p>`
     : "";
 
   await send({

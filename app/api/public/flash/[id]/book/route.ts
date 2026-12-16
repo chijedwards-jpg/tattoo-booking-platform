@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cardDepositsOn } from "@/lib/stripeConnect";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { isFlashBookable } from "@/lib/flash";
@@ -16,7 +17,7 @@ import {
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { newClientToken, clientLink, appUrl } from "@/lib/reminders";
 import { bookWithArtistLock, SlotTakenError } from "@/lib/bookingLock";
-import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE } from "@/lib/subscriptionAccess";
+import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 import { INVITE_COOKIE, recordInvite } from "@/lib/loyalty";
 
 const BookingSchema = z.object({
@@ -58,7 +59,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
 
   const design = await prisma.flashDesign.findUnique({
     where: { id: params.id },
-    include: { artist: { include: { availability: true, pricingConfig: true } } },
+    include: { artist: { include: { availability: true, pricingConfig: true, studio: STUDIO_COVER_SELECT } } },
   });
   if (!design || !design.artist.pricingConfig || !isFlashBookable(design)) {
     return NextResponse.json({ error: "This design is no longer available." }, { status: 409 });
@@ -185,6 +186,10 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       depositAmount,
       depositInstructions: pricingConfig.depositInstructions,
       confirmUrl: clientLink(appointment.clientToken!),
+      consentUrl: (await prisma.consentForm.findFirst({ where: { artistId: artist.id, enabled: true }, select: { id: true } }))
+        ? `${clientLink(appointment.clientToken!)}/consent`
+        : null,
+      payByCard: cardDepositsOn(artist),
       log: {
         artistId: artist.id,
         clientId: appointment.clientId,

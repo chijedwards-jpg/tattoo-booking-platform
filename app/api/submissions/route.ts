@@ -6,7 +6,7 @@ import { calculateEstimate, decideRouting, calculateDeposit } from "@/lib/pricin
 import { sendSubmissionReceivedEmail, sendNewRequestToArtist } from "@/lib/email";
 import { newRequestArtistText, smsConsentUpdate, textArtist } from "@/lib/sms";
 import { appUrl } from "@/lib/reminders";
-import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE } from "@/lib/subscriptionAccess";
+import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { INVITE_COOKIE, recordInvite } from "@/lib/loyalty";
 
@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
 
   const artist = await prisma.artist.findUnique({
     where: { slug: input.artistSlug },
-    include: { pricingConfig: true, bookingRules: true, styles: true, restrictions: true },
+    include: { pricingConfig: true, bookingRules: true, styles: true, restrictions: true, studio: STUDIO_COVER_SELECT },
   });
 
   if (!artist || !artist.pricingConfig || !artist.bookingRules) {
@@ -150,7 +150,7 @@ export async function POST(req: NextRequest) {
 
   // --- Decide routing ---------------------------------------------------------
 
-  const routing = decideRouting(
+  const autoRouting = decideRouting(
     {
       estimatedHours: estimate.adjustedHours,
       complexity: aiResult.complexity,
@@ -169,6 +169,13 @@ export async function POST(req: NextRequest) {
       requireConsultAboveDurationMins: artist.bookingRules.requireConsultAboveDurationMins,
     }
   );
+
+  // The artist's "approve every estimate" setting: a request that would
+  // auto-book waits for their OK instead, and the client sees no price
+  // until they give it.
+  const approvalForAll = artist.bookingRules.requireApprovalForAll;
+  const routing = approvalForAll && autoRouting === "GREEN_AUTO_BOOKABLE" ? "YELLOW_ARTIST_REVIEW" : autoRouting;
+  const showClientPrice = !(approvalForAll && routing === "YELLOW_ARTIST_REVIEW");
 
   // --- Find or create client ----------------------------------------------
   // Only now that the request is valid and analyzed — a rejected request
@@ -231,8 +238,8 @@ export async function POST(req: NextRequest) {
       to: client.email,
       artistName: artist.name,
       status: routing,
-      priceLow: estimate.priceLow,
-      priceHigh: estimate.priceHigh,
+      priceLow: showClientPrice ? estimate.priceLow : null,
+      priceHigh: showClientPrice ? estimate.priceHigh : null,
       log: { artistId: artist.id, clientId: client.id, kind: "REQUEST_RECEIVED" },
     });
   } catch (err) {
@@ -268,15 +275,19 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     submissionId: submission.id,
     status: routing,
-    estimate: {
-      priceLow: estimate.priceLow,
-      priceHigh: estimate.priceHigh,
-      hours: estimate.adjustedHours,
-    },
-    deposit: {
-      amount: calculateDeposit(artist.pricingConfig, estimate.priceLow),
-      instructions: artist.pricingConfig.depositInstructions,
-    },
+    estimate: showClientPrice
+      ? {
+          priceLow: estimate.priceLow,
+          priceHigh: estimate.priceHigh,
+          hours: estimate.adjustedHours,
+        }
+      : null,
+    deposit: showClientPrice
+      ? {
+          amount: calculateDeposit(artist.pricingConfig, estimate.priceLow),
+          instructions: artist.pricingConfig.depositInstructions,
+        }
+      : null,
     detectedStyle: aiResult.detectedStyle,
   });
 }

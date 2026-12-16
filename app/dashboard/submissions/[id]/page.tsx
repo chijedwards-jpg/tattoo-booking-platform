@@ -22,7 +22,11 @@ export default async function SubmissionDetailPage(
 
   const submission = await prisma.submission.findUnique({
     where: { id: params.id },
-    include: { client: true, artist: true, appointment: true },
+    include: {
+      client: true,
+      artist: { include: { consentForm: { select: { enabled: true } } } },
+      appointment: { include: { consents: { select: { id: true, signedAt: true }, take: 1 } } },
+    },
   });
 
   // Not found, or belongs to a different artist — same 404 either way, so
@@ -109,6 +113,7 @@ export default async function SubmissionDetailPage(
           startTime={submission.appointment.startTime.toISOString()}
           endTime={submission.appointment.endTime.toISOString()}
           depositPaid={submission.appointment.depositPaid}
+          paidByCard={!!submission.appointment.depositPaymentIntentId}
           depositAmount={submission.appointment.depositAmount}
           confirmationStatus={submission.appointment.confirmationStatus}
           confirmationNote={submission.appointment.confirmationNote}
@@ -116,6 +121,21 @@ export default async function SubmissionDetailPage(
           isPast={submission.appointment.startTime <= new Date()}
         />
       ) : null}
+
+      {submission.status === "BOOKED" && submission.appointment && submission.artist.consentForm?.enabled && (
+        <p className="text-sm text-grey">
+          {submission.appointment.consents.length > 0 ? (
+            <>
+              Consent form signed.{" "}
+              <a href={`/api/consents/${submission.appointment.consents[0].id}/pdf`} className="text-ink underline">
+                Download PDF
+              </a>
+            </>
+          ) : (
+            "Consent form not signed yet. The client can sign it from their appointment link."
+          )}
+        </p>
+      )}
 
       {/* After a consultation, the next step is pricing the tattoo itself. */}
       {consultationOver && (
