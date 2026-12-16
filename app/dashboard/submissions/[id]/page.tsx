@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { requestImageCounts } from "@/lib/submissionImages";
 import { getSessionArtistId } from "@/lib/auth";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
@@ -8,6 +9,7 @@ import ReviewActions from "./ReviewActions";
 import DepositStatus from "./DepositStatus";
 import DeleteSubmissionButton from "./DeleteSubmissionButton";
 import { placementLabel, sizeLabel } from "@/lib/placements";
+import { requestDeleteVerdict } from "@/lib/bookingStatus";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +24,8 @@ export default async function SubmissionDetailPage(
 
   const submission = await prisma.submission.findUnique({
     where: { id: params.id },
+    // The photos load one at a time from /api/submissions/[id]/images/[i].
+    omit: { inspirationImages: true },
     include: {
       client: true,
       artist: { include: { consentForm: { select: { enabled: true } } } },
@@ -33,6 +37,7 @@ export default async function SubmissionDetailPage(
   // we don't reveal to a logged-in artist that a submission ID exists but
   // isn't theirs.
   if (!submission || submission.artistId !== artistId) return notFound();
+  const photoCount = (await requestImageCounts([submission.id])).get(submission.id) ?? 0;
 
   // Same rule as PATCH /api/submissions/[id]: a finished consultation opens
   // the way to pricing and booking the tattoo.
@@ -42,8 +47,17 @@ export default async function SubmissionDetailPage(
     (submission.appointment.status === "COMPLETED" ||
       (submission.appointment.status === "SCHEDULED" && submission.appointment.endTime <= new Date()));
 
-  const consultationReason = (submission.aiRawAnalysis as { consultationReason?: string | null } | null)
-    ?.consultationReason;
+  const raw = submission.aiRawAnalysis as {
+    consultationReason?: string | null;
+    notesFlagged?: boolean;
+    aiFailed?: boolean;
+    limitsMatched?: string[] | null;
+  } | null;
+  const consultationReason = raw?.consultationReason;
+  const notesFlagged = raw?.notesFlagged === true;
+  const priceLow = submission.artistOverridePriceLow ?? submission.estimatedPriceLow;
+  const priceHigh = submission.artistOverridePriceHigh ?? submission.estimatedPriceHigh;
+  const hours = submission.artistOverrideHours ?? submission.estimatedHours;
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -62,9 +76,9 @@ export default async function SubmissionDetailPage(
         Submitted {new Date(submission.createdAt).toLocaleString()}
       </p>
 
-      {submission.inspirationImages.length > 0 && (
-        <div className={`mt-6 grid gap-2 ${submission.inspirationImages.length > 1 ? "grid-cols-2" : ""}`}>
-          {submission.inspirationImages.map((_, i) => (
+      {photoCount > 0 && (
+        <div className={`mt-6 grid gap-2 ${photoCount > 1 ? "grid-cols-2" : ""}`}>
+          {Array.from({ length: photoCount }, (_, i) => (
             <img key={i} src={`/api/submissions/${submission.id}/images/${i}`} className="aspect-square w-full rounded-2xl object-cover" />
           ))}
         </div>
@@ -98,12 +112,39 @@ export default async function SubmissionDetailPage(
         </div>
       )}
 
+      {raw?.limitsMatched && raw.limitsMatched.length > 0 && (
+        <div className="mt-6">
+          <p className="font-mono text-[11px] uppercase tracking-wide text-grey">On your list of tattoos you don&apos;t take</p>
+          <p className="mt-1 text-sm text-ink">The photos look like: {raw.limitsMatched.join(", ")}.</p>
+        </div>
+      )}
+
+      {notesFlagged && (
+        <div className="mt-6">
+          <p className="font-mono text-[11px] uppercase tracking-wide text-grey">Why it waited for you</p>
+          <p className="mt-1 text-sm text-ink">
+            The client&apos;s notes tried to set the price or give the estimator instructions. The estimate comes
+            from the photos only, so the notes didn&apos;t change it, but check it before you approve.
+          </p>
+        </div>
+      )}
+
       <Card className="mt-6">
         <p className="font-mono text-[11px] uppercase tracking-wide text-grey">Estimate</p>
-        <p className="mt-1 font-display text-2xl text-ink">
-          ${(submission.artistOverridePriceLow ?? submission.estimatedPriceLow)?.toFixed(0)}–${(submission.artistOverridePriceHigh ?? submission.estimatedPriceHigh)?.toFixed(0)}
-        </p>
-        <p className="mt-1 text-sm text-grey">{(submission.artistOverrideHours ?? submission.estimatedHours)?.toFixed(1)} hours</p>
+        {priceLow != null && priceHigh != null ? (
+          <>
+            <p className="mt-1 font-display text-2xl text-ink">
+              ${priceLow.toFixed(0)}–${priceHigh.toFixed(0)}
+            </p>
+            {hours != null && <p className="mt-1 text-sm text-grey">{hours.toFixed(1)} hours</p>}
+          </>
+        ) : (
+          <p className="mt-1 text-sm text-ink">
+            {raw?.aiFailed
+              ? "The automatic estimate couldn't be made for this request, so it has no price yet. Set the price and hours below, then approve it."
+              : "No price yet. Set the price and hours below, then approve it."}
+          </p>
+        )}
       </Card>
 
       {submission.status === "BOOKED" && submission.appointment ? (
@@ -171,7 +212,13 @@ export default async function SubmissionDetailPage(
         />
       )}
 
-      <DeleteSubmissionButton submissionId={submission.id} />
+      {submission.appointment && requestDeleteVerdict(submission.appointment.status) === "keep_record" ? (
+        <p className="mt-6 text-xs text-grey">
+          This request has a finished or no-show appointment, so it stays as your record of it.
+        </p>
+      ) : (
+        <DeleteSubmissionButton submissionId={submission.id} />
+      )}
     </div>
   );
 }

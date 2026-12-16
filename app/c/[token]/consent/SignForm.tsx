@@ -9,6 +9,9 @@ export function SignForm({ token, askDateOfBirth }: { token: string; askDateOfBi
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const [hasInk, setHasInk] = useState(false);
+  // Drawing needs a finger, pen or mouse. Typing the name works from a
+  // keyboard or screen reader, and the typed name becomes the signature.
+  const [mode, setMode] = useState<"draw" | "type">("draw");
   const [name, setName] = useState("");
   const [dob, setDob] = useState("");
   const [agree, setAgree] = useState(false);
@@ -59,12 +62,37 @@ export function SignForm({ token, askDateOfBirth }: { token: string; askDateOfBi
     setHasInk(false);
   }
 
+  /** Writes the typed name onto the signature box, which is what gets saved. */
+  function inkTypedName(): void {
+    const canvas = canvasRef.current!;
+    const ctx = canvas.getContext("2d")!;
+    // Sizes in the same units the drawing uses (the box may be hidden now).
+    const ratio = window.devicePixelRatio || 1;
+    const width = canvas.width / ratio;
+    const height = canvas.height / ratio;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#111";
+    ctx.textBaseline = "middle";
+    let size = 40;
+    do {
+      ctx.font = `italic ${size}px "Brush Script MT", "Segoe Script", cursive`;
+      size -= 2;
+    } while (ctx.measureText(name.trim()).width > width - 24 && size > 12);
+    ctx.fillText(name.trim(), 12, height / 2);
+  }
+
+  function switchMode(next: "draw" | "type") {
+    clear();
+    setMode(next);
+  }
+
   async function submit() {
     setError(null);
     if (name.trim().length < 2) return setError("Type your full name.");
     if (askDateOfBirth && !dob) return setError("Enter your date of birth.");
     if (!agree) return setError("Tick the box to agree to the form.");
-    if (!hasInk) return setError("Sign in the box.");
+    if (mode === "draw" && !hasInk) return setError("Sign in the box, or choose to type your signature instead.");
+    if (mode === "type") inkTypedName();
     setSubmitting(true);
     try {
       const res = await fetch(`/api/public/appointments/${encodeURIComponent(token)}/consent`, {
@@ -102,21 +130,41 @@ export function SignForm({ token, askDateOfBirth }: { token: string; askDateOfBi
       </label>
       <div>
         <div className="flex items-center justify-between">
-          <span className="font-mono text-[11px] uppercase tracking-wide text-grey">Sign here</span>
-          <button type="button" onClick={clear} className="text-xs text-grey underline">
-            Clear
-          </button>
+          <span className="font-mono text-[11px] uppercase tracking-wide text-grey">
+            {mode === "draw" ? "Sign here" : "Your signature"}
+          </span>
+          <div className="flex gap-3">
+            {mode === "draw" && (
+              <button type="button" onClick={clear} className="text-xs text-grey underline">
+                Clear
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => switchMode(mode === "draw" ? "type" : "draw")}
+              className="text-xs text-ink underline"
+            >
+              {mode === "draw" ? "Type my signature instead" : "Draw my signature instead"}
+            </button>
+          </div>
         </div>
+        {mode === "type" && (
+          <p className="mt-1 text-sm text-grey">
+            Your full name above will be used as your signature. Signing this way counts the same as drawing it.
+          </p>
+        )}
         <canvas
           ref={canvasRef}
-          onPointerDown={start}
-          onPointerMove={move}
+          role="img"
+          aria-label={mode === "draw" ? "Signature box: draw your signature with a finger, pen or mouse" : "Your typed signature"}
+          onPointerDown={mode === "draw" ? start : undefined}
+          onPointerMove={mode === "draw" ? move : undefined}
           onPointerUp={() => (drawing.current = false)}
           onPointerCancel={() => (drawing.current = false)}
-          className="mt-1 h-36 w-full touch-none rounded-lg border border-line bg-white"
+          className={`mt-1 h-36 w-full touch-none rounded-lg border border-line bg-white ${mode === "type" ? "hidden" : ""}`}
         />
       </div>
-      {error && <p className="text-sm text-ink-red">{error}</p>}
+      {error && <p role="alert" className="text-sm text-ink-red">{error}</p>}
       <PrimaryButton onClick={submit} disabled={submitting} full>
         {submitting ? "Saving…" : "Sign form"}
       </PrimaryButton>

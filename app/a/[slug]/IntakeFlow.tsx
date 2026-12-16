@@ -354,7 +354,7 @@ function UploadStep({
       </div>
 
       {photos.length === 0 ? (
-        <label className="group relative flex aspect-square w-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-line bg-card transition-colors hover:border-ink-red/60">
+        <label className="focus-within:ring-2 focus-within:ring-ink-red group relative flex aspect-square w-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-line bg-card transition-colors hover:border-ink-red/60">
           <div className="flex flex-col items-center gap-3 px-8 text-center">
             <Upload size={22} className="text-ink-red" />
             <span className="text-sm text-grey">Tap to upload images</span>
@@ -363,7 +363,7 @@ function UploadStep({
             type="file"
             accept="image/jpeg,image/png,image/heic"
             multiple
-            className="hidden"
+            className="sr-only"
             onChange={onUpload}
           />
         </label>
@@ -383,14 +383,14 @@ function UploadStep({
             </div>
           ))}
           {photos.length < MAX_PHOTOS && (
-            <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-line bg-card transition-colors hover:border-ink-red/60">
+            <label className="focus-within:ring-2 focus-within:ring-ink-red flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-line bg-card transition-colors hover:border-ink-red/60">
               <Plus size={18} className="text-ink-red" />
               <span className="text-xs text-grey">Add more</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/heic"
                 multiple
-                className="hidden"
+                className="sr-only"
                 onChange={onUpload}
               />
             </label>
@@ -703,7 +703,7 @@ function DetailsStep({
       </Card>
 
       {submitError && (
-        <p className="rounded-xl border border-ink-red/40 bg-ink-red/10 px-4 py-3 text-sm text-ink">
+        <p role="alert" className="rounded-xl border border-ink-red/40 bg-ink-red/10 px-4 py-3 text-sm text-ink">
           {submitError}
         </p>
       )}

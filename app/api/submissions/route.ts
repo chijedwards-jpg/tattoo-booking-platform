@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
+import { noteDeliveryProblem } from "@/lib/artistNotices";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { analyzeInspirationImage } from "@/lib/aiAnalysis";
 import { quoteRequest } from "@/lib/quote";
 import { sendSubmissionReceivedEmail, sendNewRequestToArtist } from "@/lib/email";
-import { newRequestArtistText, smsConsentUpdate, textArtist } from "@/lib/sms";
+import { newRequestArtistText, textArtist } from "@/lib/sms";
 import { appUrl } from "@/lib/reminders";
 import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { INVITE_COOKIE, recordInvite } from "@/lib/loyalty";
+import { findOrCreateClientFromForm } from "@/lib/clientRecord";
 
 // ~8MB of actual image data, base64-encoded (base64 runs ~4/3 the size of
 // the original bytes) — generous for a phone photo, but bounds how much a
@@ -52,6 +54,9 @@ const SubmissionSchema = z.object({
 // endpoint has no auth — without a limit, a script could run up API costs
 // and spam every artist's dashboard with fake requests.
 const RATE_LIMIT = 8;
+
+// Two Gemini tries of up to 20 seconds each, plus saving and emails.
+export const maxDuration = 60;
 const RATE_WINDOW_MS = 60 * 60 * 1000;
 
 export async function POST(req: NextRequest) {
@@ -109,7 +114,10 @@ export async function POST(req: NextRequest) {
 
   // --- Run image analysis ------------------------------------------------------
 
-  let aiResult;
+  // If the photo read fails (Google down, a timeout, a reply that doesn't
+  // make sense), the request is still saved: it goes to the artist to price
+  // by hand instead of making the client fill the whole form in again.
+  let aiResult: Awaited<ReturnType<typeof analyzeInspirationImage>> | null = null;
   try {
     aiResult = await analyzeInspirationImage({
       images,
@@ -117,46 +125,39 @@ export async function POST(req: NextRequest) {
       sizeInches: input.sizeInches,
       sizePreset: input.sizePreset,
       placement: input.placement,
+      artistLimits: artist.restrictions.filter((r) => r.type !== "PLACEMENT").map((r) => r.value),
     });
   } catch (err) {
-    console.error("Image analysis failed:", err);
-    return NextResponse.json(
-      { error: "Couldn't analyze your image. Please try again." },
-      { status: 502 }
-    );
+    console.error("Image analysis failed, saving the request for the artist to price:", err);
   }
 
   // --- Price, routing and deposit (shared with the artist's Try an estimate page)
 
-  const quote = quoteRequest(
-    aiResult,
-    { placement: input.placement, referenceFreedom: input.referenceFreedom },
-    {
-      pricing: artist.pricingConfig,
-      rules: artist.bookingRules,
-      styles: artist.styles.map((s) => ({ name: s.name, multiplier: s.multiplier })),
-      restrictions: artist.restrictions,
-    }
-  );
-  const { estimate, routing, showClientPrice } = quote;
+  const quote = aiResult
+    ? quoteRequest(
+        aiResult,
+        { placement: input.placement, referenceFreedom: input.referenceFreedom },
+        {
+          pricing: artist.pricingConfig,
+          rules: artist.bookingRules,
+          styles: artist.styles.map((s) => ({ name: s.name, multiplier: s.multiplier })),
+          restrictions: artist.restrictions,
+        }
+      )
+    : null;
+  const estimate = quote?.estimate ?? null;
+  const routing = quote?.routing ?? "YELLOW_ARTIST_REVIEW";
+  const showClientPrice = quote?.showClientPrice ?? false;
 
   // --- Find or create client ----------------------------------------------
   // Only now that the request is valid and analyzed — a rejected request
   // shouldn't leave a client with no requests in the artist's Clients list.
 
-  const client = await prisma.client.upsert({
-    where: { email: input.clientEmail },
-    update: {
-      name: input.clientName,
-      phone: input.clientPhone,
-      ...smsConsentUpdate(input.clientPhone, input.textConsent),
-    },
-    create: {
-      email: input.clientEmail,
-      name: input.clientName,
-      phone: input.clientPhone,
-      ...smsConsentUpdate(input.clientPhone, input.textConsent),
-    },
+  const client = await findOrCreateClientFromForm(prisma, {
+    email: input.clientEmail,
+    name: input.clientName,
+    phone: input.clientPhone,
+    textConsent: input.textConsent,
   });
 
   // A friend who came in through a client's invite link earns that client a
@@ -176,19 +177,25 @@ export async function POST(req: NextRequest) {
       sizePreset: input.sizePreset,
       referenceFreedom: input.referenceFreedom,
 
-      aiDetectedStyle: aiResult.detectedStyle,
-      aiComplexity: aiResult.complexity,
-      aiEstimatedHours: aiResult.estimatedHours,
-      aiConfidence: aiResult.confidence,
-      aiColorVsBW: aiResult.colorVsBW,
-      aiRawAnalysis: {
-        needsConsultation: aiResult.needsConsultation,
-        consultationReason: aiResult.consultationReason,
-      },
+      aiDetectedStyle: aiResult?.detectedStyle,
+      aiComplexity: aiResult?.complexity,
+      aiEstimatedHours: aiResult?.estimatedHours,
+      aiConfidence: aiResult?.confidence,
+      aiColorVsBW: aiResult?.colorVsBW,
+      aiRawAnalysis: aiResult
+        ? {
+            needsConsultation: aiResult.needsConsultation,
+            consultationReason: aiResult.consultationReason,
+            notesFlagged: aiResult.notesFlagged,
+            limitsMatched: aiResult.limitsMatched ?? null,
+            // The client wasn't shown a price, so the booking link hides it too.
+            clientPriceHidden: !showClientPrice,
+          }
+        : { aiFailed: true, clientPriceHidden: true },
 
-      estimatedPriceLow: estimate.priceLow,
-      estimatedPriceHigh: estimate.priceHigh,
-      estimatedHours: estimate.adjustedHours,
+      estimatedPriceLow: estimate?.priceLow,
+      estimatedPriceHigh: estimate?.priceHigh,
+      estimatedHours: estimate?.adjustedHours,
 
       status: routing,
     },
@@ -201,12 +208,17 @@ export async function POST(req: NextRequest) {
       to: client.email,
       artistName: artist.name,
       status: routing,
-      priceLow: showClientPrice ? estimate.priceLow : null,
-      priceHigh: showClientPrice ? estimate.priceHigh : null,
+      priceLow: showClientPrice ? estimate?.priceLow : null,
+      priceHigh: showClientPrice ? estimate?.priceHigh : null,
       log: { artistId: artist.id, clientId: client.id, kind: "REQUEST_RECEIVED" },
     });
   } catch (err) {
     console.error("Failed to send submission-received email:", err);
+    await noteDeliveryProblem(
+      artist.id,
+      `The "request received" email to ${client.email} didn't go through. They may not know their request arrived.`,
+      `/dashboard/submissions/${submission.id}`
+    );
   }
 
   // GREEN requests reach the artist as a booking (see /api/appointments);
@@ -217,13 +229,19 @@ export async function POST(req: NextRequest) {
         to: artist.email,
         client: { name: client.name, email: client.email },
         status: routing,
-        priceLow: estimate.priceLow,
-        priceHigh: estimate.priceHigh,
+        priceLow: estimate?.priceLow,
+        priceHigh: estimate?.priceHigh,
         placement: input.placement,
+        estimateFailed: !aiResult,
         requestUrl: `${appUrl()}/dashboard/submissions/${submission.id}`,
       });
     } catch (err) {
       console.error("Failed to email artist about new request:", err);
+      await noteDeliveryProblem(
+        artist.id,
+        `We couldn't email you about a new request from ${client.name?.trim() || client.email}.`,
+        `/dashboard/submissions/${submission.id}`
+      );
     }
     await textArtist(
       artist.phone,
@@ -231,26 +249,31 @@ export async function POST(req: NextRequest) {
         clientName: client.name?.trim() || client.email,
         needsConsultation: routing === "RED_CONSULTATION_REQUIRED",
         link: `${appUrl()}/dashboard/submissions/${submission.id}`,
-      })
+      }),
+      {
+        artistId: artist.id,
+        about: `a new request from ${client.name?.trim() || client.email}`,
+        link: `/dashboard/submissions/${submission.id}`,
+      }
     );
   }
 
   return NextResponse.json({
     submissionId: submission.id,
     status: routing,
-    estimate: showClientPrice
+    estimate: showClientPrice && estimate && quote
       ? {
           priceLow: estimate.priceLow,
           priceHigh: estimate.priceHigh,
           hours: estimate.adjustedHours,
         }
       : null,
-    deposit: showClientPrice
+    deposit: showClientPrice && quote
       ? {
           amount: quote.depositAmount,
           instructions: artist.pricingConfig.depositInstructions,
         }
       : null,
-    detectedStyle: aiResult.detectedStyle,
+    detectedStyle: aiResult?.detectedStyle ?? null,
   });
 }

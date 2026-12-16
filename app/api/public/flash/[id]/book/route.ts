@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { noteDeliveryProblem } from "@/lib/artistNotices";
 import { cardDepositsOn } from "@/lib/stripeConnect";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -10,7 +11,6 @@ import { sendBookingConfirmationEmail, sendNewBookingToArtist } from "@/lib/emai
 import {
   bookingConfirmationText,
   newBookingArtistText,
-  smsConsentUpdate,
   textArtist,
   textClient,
 } from "@/lib/sms";
@@ -19,6 +19,8 @@ import { newClientToken, clientLink, appUrl } from "@/lib/reminders";
 import { bookWithArtistLock, SlotTakenError } from "@/lib/bookingLock";
 import { acceptsClientBookings, NOT_TAKING_BOOKINGS_MESSAGE, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 import { INVITE_COOKIE, recordInvite } from "@/lib/loyalty";
+import { findOrCreateClientFromForm } from "@/lib/clientRecord";
+import { FLASH_HOLD_HOURS, releaseExpiredFlashHolds } from "@/lib/flashHolds";
 
 const BookingSchema = z.object({
   clientEmail: z.string().trim().email("Please enter a valid email").max(200),
@@ -56,6 +58,10 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     return NextResponse.json({ error: "Please check your details and try again." }, { status: 400 });
   }
   const input = parsed.data;
+
+  // Frees anything an old unconfirmed booking was still holding first.
+  const owner = await prisma.flashDesign.findUnique({ where: { id: params.id }, select: { artistId: true } });
+  if (owner) await releaseExpiredFlashHolds({ artistId: owner.artistId });
 
   const design = await prisma.flashDesign.findUnique({
     where: { id: params.id },
@@ -104,19 +110,11 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
         if (claimed.count === 0) throw new AlreadyClaimedError();
       }
 
-      const client = await tx.client.upsert({
-        where: { email: input.clientEmail },
-        update: {
-          name: input.clientName,
-          phone: input.clientPhone,
-          ...smsConsentUpdate(input.clientPhone, input.textConsent),
-        },
-        create: {
-          email: input.clientEmail,
-          name: input.clientName,
-          phone: input.clientPhone,
-          ...smsConsentUpdate(input.clientPhone, input.textConsent),
-        },
+      const client = await findOrCreateClientFromForm(tx, {
+        email: input.clientEmail,
+        name: input.clientName,
+        phone: input.clientPhone,
+        textConsent: input.textConsent,
       });
 
       const submission = await tx.submission.create({
@@ -190,6 +188,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
         ? `${clientLink(appointment.clientToken!)}/consent`
         : null,
       payByCard: cardDepositsOn(artist),
+      holdHours: FLASH_HOLD_HOURS,
       log: {
         artistId: artist.id,
         clientId: appointment.clientId,
@@ -199,6 +198,11 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     });
   } catch (err) {
     console.error("Failed to send flash booking confirmation email:", err);
+    await noteDeliveryProblem(
+      artist.id,
+      `The booking confirmation email to ${input.clientEmail} for "${design.name}" didn't go through. You may want to contact them.`,
+      `/dashboard/submissions/${appointment.submissionId}`
+    );
   }
 
   try {
@@ -213,6 +217,11 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     });
   } catch (err) {
     console.error("Failed to email artist about new flash booking:", err);
+    await noteDeliveryProblem(
+      artist.id,
+      `We couldn't email you about a new flash booking from ${input.clientName || input.clientEmail}.`,
+      `/dashboard/submissions/${appointment.submissionId}`
+    );
   }
 
   await recordInvite({
@@ -256,5 +265,6 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
   return NextResponse.json({
     slot: { start: slot.start.toISOString(), end: slot.end.toISOString(), timeZone },
     deposit: { amount: depositAmount, instructions: pricingConfig.depositInstructions },
+    holdHours: FLASH_HOLD_HOURS,
   });
 }

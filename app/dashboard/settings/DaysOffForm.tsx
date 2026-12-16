@@ -84,7 +84,7 @@ export function DaysOffForm({ initial, today }: { initial: DayOff[]; today: stri
           {busy ? "Adding…" : "Add days off"}
         </PrimaryButton>
       </form>
-      {error && <p className="mt-2 text-xs text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-ink-red">{error}</p>}
     </Card>
   );
 }

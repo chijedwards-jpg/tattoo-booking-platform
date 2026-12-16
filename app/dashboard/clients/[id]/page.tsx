@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { requestImageCounts } from "@/lib/submissionImages";
 import { getSessionArtistId } from "@/lib/auth";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
@@ -61,7 +62,6 @@ export default async function ClientProfilePage(props: { params: Promise<{ id: s
             aiDetectedStyle: true,
             estimatedPriceLow: true,
             estimatedPriceHigh: true,
-            inspirationImages: true,
           },
         },
         notes: { where: { artistId }, orderBy: { createdAt: "desc" } },
@@ -79,6 +79,7 @@ export default async function ClientProfilePage(props: { params: Promise<{ id: s
     }),
   ]);
   if (!client) return notFound();
+  const photoCounts = await requestImageCounts(client.submissions.map((s) => s.id));
 
   const timeZone = artist?.timeZone ?? DEFAULT_TIME_ZONE;
   const fmt = (d: Date, withTime = true) =>
@@ -265,12 +266,12 @@ export default async function ClientProfilePage(props: { params: Promise<{ id: s
           clientId={client.id}
           photos={client.photos.map((p) => ({ id: p.id, caption: p.caption }))}
         />
-        {client.submissions.some((s) => s.inspirationImages.length > 0) && (
+        {client.submissions.some((s) => (photoCounts.get(s.id) ?? 0) > 0) && (
           <>
             <p className="mb-2 mt-5 font-mono text-[11px] uppercase tracking-wide text-grey">From their requests</p>
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
               {client.submissions.flatMap((s) =>
-                s.inspirationImages.map((_, i) => (
+                Array.from({ length: photoCounts.get(s.id) ?? 0 }, (_, i) => (
                   <Link
                     key={`${s.id}-${i}`}
                     href={`/dashboard/submissions/${s.id}`}

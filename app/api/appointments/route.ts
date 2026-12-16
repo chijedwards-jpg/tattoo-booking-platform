@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { noteDeliveryProblem } from "@/lib/artistNotices";
 import { cardDepositsOn } from "@/lib/stripeConnect";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -48,6 +49,7 @@ export async function POST(req: NextRequest) {
 
   const submission = await prisma.submission.findUnique({
     where: { id: submissionId },
+    omit: { inspirationImages: true },
     include: {
       client: true,
       artist: { include: { bookingRules: true, pricingConfig: true, availability: true, studio: STUDIO_COVER_SELECT } },
@@ -71,6 +73,12 @@ export async function POST(req: NextRequest) {
   } else if (!BOOKABLE_STATUSES.includes(submission.status)) {
     return NextResponse.json(
       { error: "This submission is not eligible for booking" },
+      { status: 400 }
+    );
+  } else if (submission.status === "GREEN_AUTO_BOOKABLE" && submission.artist.bookingRules.requireApprovalForAll) {
+    // The artist turned on "approve every estimate" after this came in.
+    return NextResponse.json(
+      { error: "Your artist reviews every request first. You'll get an email once it's approved." },
       { status: 400 }
     );
   }
@@ -205,6 +213,11 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     console.error("Failed to send booking confirmation email:", err);
+    await noteDeliveryProblem(
+      submission.artistId,
+      `The booking confirmation email to ${submission.client.email} didn't go through. You may want to contact them.`,
+      `/dashboard/submissions/${submission.id}`
+    );
   }
 
   try {
@@ -219,6 +232,11 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     console.error("Failed to email artist about new booking:", err);
+    await noteDeliveryProblem(
+      submission.artistId,
+      `We couldn't email you about a new booking from ${submission.client.name || submission.client.email}.`,
+      `/dashboard/submissions/${submission.id}`
+    );
   }
 
   const artistTimeZone = submission.artist.timeZone ?? DEFAULT_TIME_ZONE;

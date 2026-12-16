@@ -126,6 +126,8 @@ export async function createDepositCheckout(params: {
         metadata: { appointmentId: params.appointmentId },
         ...(fee > 0 ? { application_fee_amount: fee } : {}),
       },
+      // An unpaid page closes on its own after 30 minutes (Stripe's shortest).
+      expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
       success_url: `${back}?deposit_session={CHECKOUT_SESSION_ID}`,
       cancel_url: back,
     },
@@ -136,33 +138,83 @@ export async function createDepositCheckout(params: {
 }
 
 /**
+ * Whether a finished Checkout session pays this appointment's deposit. Pure,
+ * so it can be tested. Any paid session started for this appointment counts,
+ * not only the latest one: a client may open the payment page twice and pay
+ * in the first tab.
+ */
+export function sessionPaysDeposit(
+  session: { payment_status: string | null; metadata?: Record<string, string> | null; client_reference_id?: string | null; amount_total?: number | null },
+  appt: { id: string; depositAmount: number | null }
+): boolean {
+  if (session.payment_status !== "paid") return false;
+  if (session.metadata?.appointmentId !== appt.id) return false;
+  if (session.client_reference_id && session.client_reference_id !== appt.id) return false;
+  if (!appt.depositAmount || session.amount_total == null) return false;
+  return session.amount_total >= Math.round(appt.depositAmount * 100);
+}
+
+/**
  * Marks a deposit paid from a finished Checkout session. Safe to call more
  * than once (return page and webhook both do). Only trusts a session that
- * was paid, belongs to the account that owns the appointment, and is the
- * session this appointment started.
+ * was paid, belongs to the account that owns the appointment, and was
+ * started for this appointment at its deposit amount.
  */
-export async function markDepositPaidFromSession(session: Stripe.Checkout.Session, accountId: string): Promise<boolean> {
-  if (session.payment_status !== "paid") return false;
+export async function markDepositPaidFromSession(
+  session: Stripe.Checkout.Session,
+  accountId: string,
+  expectedAppointmentId?: string
+): Promise<boolean> {
   const appointmentId = session.metadata?.appointmentId;
   if (!appointmentId) return false;
+  if (expectedAppointmentId && appointmentId !== expectedAppointmentId) return false;
 
   const appt = await prisma.appointment.findUnique({
     where: { id: appointmentId },
-    select: { depositCheckoutSessionId: true, artist: { select: { stripeConnectAccountId: true } } },
+    select: { id: true, depositAmount: true, artist: { select: { stripeConnectAccountId: true } } },
   });
   if (!appt || appt.artist.stripeConnectAccountId !== accountId) return false;
-  if (appt.depositCheckoutSessionId !== session.id) return false;
+  if (!sessionPaysDeposit(session, appt)) return false;
 
   const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null;
   await prisma.appointment.updateMany({
     where: { id: appointmentId, depositPaidAt: null },
-    data: { depositPaid: true, depositPaidAt: new Date(), depositPaymentIntentId: paymentIntentId },
+    data: {
+      depositPaid: true,
+      depositPaidAt: new Date(),
+      depositPaymentIntentId: paymentIntentId,
+      depositCheckoutSessionId: session.id,
+    },
   });
   return true;
 }
 
+/**
+ * Before starting a new deposit payment page: if the one already started
+ * for this appointment was paid, mark it and say so; if it's still open,
+ * close it so the client can't pay twice in two tabs.
+ */
+export async function settleEarlierDepositSession(
+  sessionId: string,
+  accountId: string,
+  appointmentId: string
+): Promise<"paid" | "closed"> {
+  const stripe = getStripe();
+  const session = await stripe.checkout.sessions.retrieve(sessionId, {}, { stripeAccount: accountId });
+  if (await markDepositPaidFromSession(session, accountId, appointmentId)) return "paid";
+  if (session.status === "open") {
+    try {
+      await stripe.checkout.sessions.expire(sessionId, {}, { stripeAccount: accountId });
+    } catch (err) {
+      // It may have just finished; the webhook will settle it either way.
+      console.error("Couldn't close the earlier deposit page:", err);
+    }
+  }
+  return "closed";
+}
+
 /** Reads a Checkout session from the artist's account and marks the deposit paid if it was. */
-export async function confirmDepositSession(sessionId: string, accountId: string): Promise<boolean> {
+export async function confirmDepositSession(sessionId: string, accountId: string, appointmentId: string): Promise<boolean> {
   const session = await getStripe().checkout.sessions.retrieve(sessionId, {}, { stripeAccount: accountId });
-  return markDepositPaidFromSession(session, accountId);
+  return markDepositPaidFromSession(session, accountId, appointmentId);
 }

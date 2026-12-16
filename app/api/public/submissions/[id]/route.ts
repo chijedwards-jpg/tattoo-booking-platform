@@ -19,6 +19,7 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
       status: true,
       placement: true,
       aiDetectedStyle: true,
+      aiRawAnalysis: true,
       estimatedHours: true,
       estimatedPriceLow: true,
       estimatedPriceHigh: true,
@@ -46,8 +47,13 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
 
   // With "approve every estimate" on, a request waiting for the artist's
   // review shows no price, even to someone holding its link.
+  // The same goes for any request the client was shown no price for when
+  // they sent it (notes that tried to set the price, limits that couldn't be
+  // checked, or no automatic estimate at all).
+  const approvalForAll = submission.artist.bookingRules?.requireApprovalForAll === true;
+  const raw = submission.aiRawAnalysis as { clientPriceHidden?: boolean } | null;
   const priceHidden =
-    submission.status === "YELLOW_ARTIST_REVIEW" && submission.artist.bookingRules?.requireApprovalForAll === true;
+    submission.status === "YELLOW_ARTIST_REVIEW" && (approvalForAll || raw?.clientPriceHidden === true);
   const priceLow = priceHidden ? null : submission.artistOverridePriceLow ?? submission.estimatedPriceLow;
   const artistOpen = acceptsClientBookings(submission.artist);
 
@@ -59,7 +65,10 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
     hours: priceHidden ? null : submission.artistOverrideHours ?? submission.estimatedHours,
     priceLow,
     priceHigh: priceHidden ? null : submission.artistOverridePriceHigh ?? submission.estimatedPriceHigh,
-    bookable: BOOKABLE_STATUSES.includes(submission.status) && artistOpen,
+    bookable:
+      BOOKABLE_STATUSES.includes(submission.status) &&
+      !(submission.status === "GREEN_AUTO_BOOKABLE" && approvalForAll) &&
+      artistOpen,
     artistOpen,
     deposit:
       priceLow != null && submission.artist.pricingConfig

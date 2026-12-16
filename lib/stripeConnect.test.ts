@@ -1,4 +1,4 @@
-import { cardDepositsOn, platformFeeCents } from "./stripeConnect";
+import { cardDepositsOn, platformFeeCents, sessionPaysDeposit } from "./stripeConnect";
 
 function assert(cond: unknown, msg: string) {
   if (!cond) {
@@ -22,3 +22,13 @@ assert(!cardDepositsOn({ ...ready, stripeConnectChargesEnabled: false }), "off w
 assert(!cardDepositsOn({ ...ready, stripeConnectAccountId: null }), "off without an account");
 
 console.log("all stripe connect checks passed");
+
+{
+  const appt = { id: "appt_1", depositAmount: 50 };
+  const paid = { payment_status: "paid", metadata: { appointmentId: "appt_1" }, client_reference_id: "appt_1", amount_total: 5000 };
+  assert(sessionPaysDeposit(paid, appt), "a paid page for this appointment counts, even if it isn't the latest one");
+  assert(!sessionPaysDeposit({ ...paid, payment_status: "unpaid" }, appt), "an unpaid page doesn't count");
+  assert(!sessionPaysDeposit({ ...paid, metadata: { appointmentId: "appt_2" } }, appt), "another appointment's page doesn't count");
+  assert(!sessionPaysDeposit({ ...paid, amount_total: 100 }, appt), "a page for less than the deposit doesn't count");
+  assert(!sessionPaysDeposit(paid, { id: "appt_1", depositAmount: null }), "no deposit due, nothing to mark");
+}

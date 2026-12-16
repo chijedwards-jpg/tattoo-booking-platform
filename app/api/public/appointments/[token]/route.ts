@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { noteDeliveryProblem } from "@/lib/artistNotices";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
@@ -62,6 +63,11 @@ export async function POST(req: NextRequest, props: { params: Promise<{ token: s
       });
     } catch (err) {
       console.error("Failed to email artist about reschedule request:", err);
+      await noteDeliveryProblem(
+        appt.artistId,
+        `We couldn't email you that ${appt.client.name || appt.client.email} needs to reschedule.`,
+        `/dashboard/clients/${appt.clientId}`
+      );
     }
   }
 

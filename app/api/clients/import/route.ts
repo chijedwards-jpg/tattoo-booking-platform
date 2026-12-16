@@ -30,8 +30,18 @@ export async function POST(req: NextRequest) {
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
 
   const emails = result.rows.map((r) => r.email);
-  const existing = await prisma.client.findMany({ where: { email: { in: emails } }, select: { id: true, email: true } });
-  const idByEmail = new Map(existing.map((c) => [c.email, c.id]));
+  // Match existing clients without regard to capital letters, so an import
+  // never makes a second record for someone already saved as Jo@Example.com.
+  const existing = await prisma.client.findMany({
+    where: { email: { in: emails, mode: "insensitive" } },
+    select: { id: true, email: true },
+    orderBy: { createdAt: "asc" },
+  });
+  const idByEmail = new Map<string, string>();
+  for (const c of existing) {
+    const key = c.email.toLowerCase();
+    if (!idByEmail.has(key)) idByEmail.set(key, c.id);
+  }
 
   const toCreate = result.rows.filter((r) => !idByEmail.has(r.email));
   if (toCreate.length > 0) {

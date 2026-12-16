@@ -2,7 +2,9 @@
 // Run: npx prisma migrate dev --name init
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  // Lets queries leave out the stored photos (omit: { inspirationImages: true }).
+  previewFeatures = ["omitApi"]
 }
 
 datasource db {
@@ -65,6 +67,7 @@ model Artist {
   clientRatings ClientRating[]
   reviews       Review[]
   messageLogs   MessageLog[]
+  notices       ArtistNotice[]
 
   // OAuth connection to the artist's real Google Calendar — the single
   // calendar integration: blocks busy times from bookable slots, pushes
@@ -490,6 +493,21 @@ model Review {
 
 // Every message sent (or attempted) to a client, so the artist can see
 // what went out and when.
+// Something the artist should know that didn't reach them or a client: an
+// alert email or text that failed, or a reminder that will be tried again.
+// Shown on the dashboard until the artist dismisses it.
+model ArtistNotice {
+  id          String    @id @default(cuid())
+  artist      Artist    @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  artistId    String
+  message     String
+  link        String?
+  createdAt   DateTime  @default(now())
+  dismissedAt DateTime?
+
+  @@index([artistId, dismissedAt])
+}
+
 model MessageLog {
   id            String       @id @default(cuid())
   artist        Artist       @relation(fields: [artistId], references: [id], onDelete: Cascade)
@@ -583,6 +601,9 @@ model Submission {
   flashDesignId String?
 
   appointment Appointment?
+
+  // The artist's request lists, newest first.
+  @@index([artistId, createdAt])
 }
 
 enum SubmissionStatus {
@@ -649,6 +670,9 @@ model Appointment {
   review      Review?
   messageLogs MessageLog[]
   consents    SignedConsent[]
+
+  // Calendar, availability and the upcoming list.
+  @@index([artistId, status, startTime])
 }
 
 enum ConfirmationStatus {

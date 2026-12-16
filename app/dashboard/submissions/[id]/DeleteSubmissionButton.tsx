@@ -55,7 +55,7 @@ export default function DeleteSubmissionButton({ submissionId }: { submissionId:
       >
         <Trash2 size={13} /> Delete submission
       </GhostButton>
-      {error && <p className="mt-2 text-xs text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-ink-red">{error}</p>}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { getSessionArtistId } from "@/lib/auth";
 import { sendApprovalEmail, sendConsultationRequiredEmail, sendRequestDeclinedEmail } from "@/lib/email";
 import { appUrl } from "@/lib/reminders";
+import { requestDeleteVerdict, REQUEST_DELETE_MESSAGES } from "@/lib/bookingStatus";
 
 const UpdateSchema = z
   .object({
@@ -36,6 +37,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
 
   const existing = await prisma.submission.findUnique({
     where: { id: params.id },
+    omit: { inspirationImages: true },
     include: { appointment: true },
   });
   if (!existing || existing.artistId !== artistId) {
@@ -64,6 +66,16 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
       { error: parsed.error.errors[0]?.message ?? "Invalid update", details: parsed.error.flatten() },
       { status: 400 }
     );
+  }
+
+  // A request saved without an automatic estimate has no price of its own,
+  // so it can't be approved until the artist sets one.
+  if (parsed.data.status === "APPROVED") {
+    const finalHigh = parsed.data.artistOverridePriceHigh ?? existing.artistOverridePriceHigh ?? existing.estimatedPriceHigh;
+    const finalHours = parsed.data.artistOverrideHours ?? existing.artistOverrideHours ?? existing.estimatedHours;
+    if (finalHigh == null || finalHigh <= 0 || finalHours == null) {
+      return NextResponse.json({ error: "Set a price and hours before you approve this request." }, { status: 400 });
+    }
   }
 
   const submission = await prisma.$transaction(async (tx) => {
@@ -167,12 +179,15 @@ export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: s
   // *cancelled* appointment has nothing left to lose (slot already freed,
   // Google event already removed at cancel time) — clear that leftover row
   // ourselves so it doesn't block deletion on a technicality.
+  //
+  // A finished (COMPLETED) or NO_SHOW appointment is the artist's record of
+  // what happened, and it carries the client's review, loyalty stamps and
+  // history. Deleting the request would delete all of that with it, so the
+  // request stays.
   if (existing.appointment) {
-    if (existing.appointment.status === "SCHEDULED") {
-      return NextResponse.json(
-        { error: "Cancel the appointment before deleting this submission." },
-        { status: 409 }
-      );
+    const verdict = requestDeleteVerdict(existing.appointment.status);
+    if (verdict !== "ok") {
+      return NextResponse.json({ error: REQUEST_DELETE_MESSAGES[verdict] }, { status: 409 });
     }
     await prisma.appointment.delete({ where: { id: existing.appointment.id } });
   }

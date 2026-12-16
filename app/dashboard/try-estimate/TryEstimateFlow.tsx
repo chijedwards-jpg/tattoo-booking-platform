@@ -130,13 +130,13 @@ export function TryEstimateFlow() {
               </div>
             ))}
             {photos.length < MAX_PHOTOS && (
-              <label className="flex h-24 w-24 cursor-pointer items-center justify-center rounded-xl border border-dashed border-line bg-paper text-center text-xs text-grey">
+              <label className="focus-within:ring-2 focus-within:ring-ink-red flex h-24 w-24 cursor-pointer items-center justify-center rounded-xl border border-dashed border-line bg-paper text-center text-xs text-grey">
                 Add photo
                 <input
                   type="file"
                   accept="image/*"
                   multiple
-                  className="hidden"
+                  className="sr-only"
                   onChange={(e) => {
                     addPhotos(e.target.files);
                     e.target.value = "";
@@ -212,7 +212,7 @@ export function TryEstimateFlow() {
             {busy ? "Reading the photo…" : "See the estimate"}
           </PrimaryButton>
         </div>
-        {error && <p className="text-sm text-ink-red">{error}</p>}
+        {error && <p role="alert" className="text-sm text-ink-red">{error}</p>}
       </Card>
 
       {result && outcome && (

@@ -5,6 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatFlashDuration, isFlashBookable } from "@/lib/flash";
 import { acceptsClientBookings, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
+import { releaseExpiredFlashHolds } from "@/lib/flashHolds";
 import NotTakingBookings from "../NotTakingBookings";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,9 @@ export async function generateMetadata(props: { params: Promise<{ slug: string }
 
 export default async function FlashGalleryPage(props: { params: Promise<{ slug: string }> }) {
   const params = await props.params;
+  // An old unconfirmed booking may still be holding a one-of-a-kind design.
+  const owner = await prisma.artist.findUnique({ where: { slug: params.slug }, select: { id: true } });
+  if (owner) await releaseExpiredFlashHolds({ artistId: owner.id });
   const artist = await prisma.artist.findUnique({
     where: { slug: params.slug },
     select: {

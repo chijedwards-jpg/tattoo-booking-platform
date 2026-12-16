@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { noteDeliveryProblem } from "@/lib/artistNotices";
 import { cardDepositsOn } from "@/lib/stripeConnect";
 import { prisma } from "@/lib/db";
 import { sendHealedCheckInEmail, sendReminderEmail, sendReviewRequestEmail } from "@/lib/email";
 import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
+import { releaseExpiredFlashHolds } from "@/lib/flashHolds";
 import { reminderText, textClient } from "@/lib/sms";
 import { cardLink, cardStatus, getOrCreateCard, getProgram, HEALED_CHECK_IN_WINDOW_MS } from "@/lib/loyalty";
 import {
@@ -42,6 +44,10 @@ export async function GET(req: NextRequest) {
   let reviewRequestsSent = 0;
   let healedCheckInsSent = 0;
   let failures = 0;
+
+  // -- Flash bookings nobody confirmed or paid for ----------------------------
+  // First, so a released booking doesn't also get a reminder.
+  const flashHoldsReleased = await releaseExpiredFlashHolds({ now });
 
   // -- Reminders -----------------------------------------------------------
   const maxDays = Math.max(...REMINDER_DAY_OPTIONS);
@@ -99,6 +105,20 @@ export async function GET(req: NextRequest) {
     } catch (err) {
       failures++;
       console.error(`Failed to send reminder for appointment ${appt.id}:`, err);
+      // Give the claim back so the next daily run tries again (it still
+      // counts as due until the appointment). Conditional, so it can't undo
+      // a later run's claim.
+      await prisma.appointment
+        .updateMany({
+          where: { id: appt.id, remindersSentDays: { equals: [...appt.remindersSentDays, ...decision.markSent] } },
+          data: { remindersSentDays: appt.remindersSentDays },
+        })
+        .catch((e) => console.error("Failed to release reminder claim:", e));
+      await noteDeliveryProblem(
+        appt.artistId,
+        `A reminder email to ${appt.client.email} didn't go through. It will be tried again tomorrow.`,
+        `/dashboard/clients/${appt.clientId}`
+      );
     }
     // Clients who agreed to texts also get the reminder by text.
     await textClient({
@@ -146,6 +166,10 @@ export async function GET(req: NextRequest) {
     } catch (err) {
       failures++;
       console.error(`Failed to send review request for appointment ${appt.id}:`, err);
+      // Tried again on the next run, while the review window is still open.
+      await prisma.appointment
+        .updateMany({ where: { id: appt.id, reviewRequestedAt: now }, data: { reviewRequestedAt: null } })
+        .catch((e) => console.error("Failed to release review request claim:", e));
     }
   }
 
@@ -211,9 +235,12 @@ export async function GET(req: NextRequest) {
       } catch (err) {
         failures++;
         console.error(`Failed to send healed-up check-in for appointment ${appt.id}:`, err);
+        await prisma.appointment
+          .updateMany({ where: { id: appt.id, healedCheckInAt: now }, data: { healedCheckInAt: null } })
+          .catch((e) => console.error("Failed to release healed-up claim:", e));
       }
     }
   }
 
-  return NextResponse.json({ remindersSent, reviewRequestsSent, healedCheckInsSent, failures });
+  return NextResponse.json({ flashHoldsReleased, remindersSent, reviewRequestsSent, healedCheckInsSent, failures });
 }

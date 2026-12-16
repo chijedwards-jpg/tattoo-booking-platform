@@ -46,7 +46,7 @@ export function ApprovalForm({ initial }: { initial: boolean }) {
           </span>
         </span>
       </label>
-      {error && <p className="mt-2 text-xs text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-ink-red">{error}</p>}
     </div>
   );
 }

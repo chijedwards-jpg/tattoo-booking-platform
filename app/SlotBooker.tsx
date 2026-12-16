@@ -69,7 +69,7 @@ export function SlotBooker({
   return (
     <div>
       {error && (
-        <p className="mb-4 rounded-xl border border-ink-red/40 bg-ink-red/10 px-4 py-3 text-sm text-ink">
+        <p role="alert" className="mb-4 rounded-xl border border-ink-red/40 bg-ink-red/10 px-4 py-3 text-sm text-ink">
           {error}
         </p>
       )}
@@ -128,11 +128,14 @@ export function BookedConfirmation({
   title,
   depositAmount,
   depositInstructions,
+  holdHours,
 }: {
   slot: Slot;
   title?: string;
   depositAmount?: number | null;
   depositInstructions?: string | null;
+  /** The time is held this long unless the client confirms from their email or pays. */
+  holdHours?: number | null;
 }) {
   const start = new Date(slot.start);
   const end = new Date(slot.end);
@@ -159,6 +162,13 @@ export function BookedConfirmation({
           })}
         </p>
       </div>
+
+      {holdHours ? (
+        <p className="text-sm text-ink">
+          Check your email and tap <strong>Confirm I&apos;ll be there</strong> (or pay your deposit) within {holdHours} hours to
+          keep this time.
+        </p>
+      ) : null}
 
       <a
         href={calendarUrl}

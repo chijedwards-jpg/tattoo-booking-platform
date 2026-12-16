@@ -104,7 +104,7 @@ export function FlashManager({ designs }: { designs: FlashDesignRow[] }) {
       <Card>
         <p className="font-mono text-[11px] uppercase tracking-wide text-grey">Add a design</p>
         <div className="mt-3 flex flex-col gap-3">
-          <label className="flex aspect-video cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-line bg-paper text-sm text-grey hover:border-ink-red/60">
+          <label className="focus-within:ring-2 focus-within:ring-ink-red flex aspect-video cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-line bg-paper text-sm text-grey hover:border-ink-red/60">
             {preview ? (
               <img src={preview} alt="Design preview" className="h-full w-full object-contain" />
             ) : (
@@ -113,7 +113,7 @@ export function FlashManager({ designs }: { designs: FlashDesignRow[] }) {
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp,image/heic"
-              className="hidden"
+              className="sr-only"
               onChange={handleFile}
             />
           </label>
@@ -165,7 +165,7 @@ export function FlashManager({ designs }: { designs: FlashDesignRow[] }) {
       </Card>
 
       {error && (
-        <p className="rounded-xl border border-ink-red/40 bg-ink-red/10 px-4 py-3 text-sm text-ink">{error}</p>
+        <p role="alert" className="rounded-xl border border-ink-red/40 bg-ink-red/10 px-4 py-3 text-sm text-ink">{error}</p>
       )}
 
       {designs.length === 0 ? (

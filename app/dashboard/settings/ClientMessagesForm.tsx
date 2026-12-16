@@ -86,7 +86,7 @@ export function ClientMessagesForm({
         </PrimaryButton>
         {saved && <span className="text-sm text-pine">Saved</span>}
       </div>
-      {error && <p className="mt-2 text-xs text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-ink-red">{error}</p>}
     </div>
   );
 }

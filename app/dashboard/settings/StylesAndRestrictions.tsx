@@ -193,7 +193,7 @@ function StyleRow({
           <Trash2 size={15} />
         </button>
       </div>
-      {error && <p className="text-xs text-ink-red">{error}</p>}
+      {error && <p role="alert" className="text-xs text-ink-red">{error}</p>}
     </div>
   );
 }

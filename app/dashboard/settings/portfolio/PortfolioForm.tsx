@@ -97,7 +97,7 @@ export function PortfolioForm({ images }: { images: PortfolioImage[] }) {
           Add a few photos of your past work — clients see these before they submit a request.
         </p>
       )}
-      {error && <p className="mt-3 text-sm text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-ink-red">{error}</p>}
     </div>
   );
 }

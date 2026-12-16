@@ -7,6 +7,7 @@
  */
 
 import { prisma } from "./db";
+import { noteDeliveryProblem } from "./artistNotices";
 import type { MessageLogContext } from "./email";
 
 export function isSmsConfigured(): boolean {
@@ -146,13 +147,24 @@ export async function textClient(p: {
   }
 }
 
-/** Texts an artist who added a phone number in settings. Never throws. */
-export async function textArtist(phone: string | null | undefined, body: string): Promise<void> {
+/**
+ * Texts an artist who added a phone number in settings. Never throws. A text
+ * that fails leaves a note on their dashboard (when onFail says what it was
+ * about), since otherwise nobody would ever know.
+ */
+export async function textArtist(
+  phone: string | null | undefined,
+  body: string,
+  onFail?: { artistId: string; about: string; link?: string }
+): Promise<void> {
   if (!phone || !isSmsConfigured()) return;
   try {
     await sendSms({ to: phone, body });
   } catch (err) {
     console.error("Failed to text artist:", err);
+    if (onFail) {
+      await noteDeliveryProblem(onFail.artistId, `We couldn't text you about ${onFail.about}.`, onFail.link);
+    }
   }
 }
 

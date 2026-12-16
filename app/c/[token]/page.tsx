@@ -45,11 +45,10 @@ export default async function ClientAppointmentPage(props: {
   if (
     returnedSession &&
     !appt.depositPaid &&
-    returnedSession === appt.depositCheckoutSessionId &&
     appt.artist.stripeConnectAccountId
   ) {
     try {
-      if (await confirmDepositSession(returnedSession, appt.artist.stripeConnectAccountId)) depositPaid = true;
+      if (await confirmDepositSession(returnedSession, appt.artist.stripeConnectAccountId, appt.id)) depositPaid = true;
     } catch (err) {
       console.error("Deposit confirmation on return failed:", err);
     }

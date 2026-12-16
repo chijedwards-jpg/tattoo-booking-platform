@@ -1,5 +1,5 @@
 import { CheckCircle2, AlertTriangle, XCircle, Circle } from "lucide-react";
-import type { ReactNode } from "react";
+import { Children, cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from "react";
 
 // ---------------------------------------------------------------------------
 // Badge — colored status pill with icon
@@ -146,6 +146,10 @@ export function StepDots({ count, current }: { count: number; current: number })
 // Field — labeled form field wrapper
 // ---------------------------------------------------------------------------
 
+// The label is tied to its input (so tapping the label focuses it and screen
+// readers read it out) when the field holds a single form control.
+const LABELABLE = new Set(["input", "select", "textarea"]);
+
 export function Field({
   label,
   hint,
@@ -155,11 +159,33 @@ export function Field({
   hint?: string;
   children: ReactNode;
 }) {
+  const autoId = useId();
+  const only = Children.count(children) === 1 && isValidElement(children) ? (children as ReactElement<Record<string, unknown>>) : null;
+  const control = only && typeof only.type === "string" && LABELABLE.has(only.type) ? only : null;
+  const controlId = (control?.props.id as string | undefined) ?? autoId;
+  const hintId = hint ? `${controlId}-hint` : undefined;
+  const body = control
+    ? cloneElement(control, {
+        id: controlId,
+        ...(hintId && !control.props["aria-describedby"] ? { "aria-describedby": hintId } : {}),
+      })
+    : children;
+
   return (
     <div>
-      <label className="font-mono text-[11px] uppercase tracking-wide text-grey">{label}</label>
-      <div className="mt-1">{children}</div>
-      {hint && <p className="mt-1 text-xs text-grey">{hint}</p>}
+      {control ? (
+        <label htmlFor={controlId} className="font-mono text-[11px] uppercase tracking-wide text-grey">
+          {label}
+        </label>
+      ) : (
+        <p className="font-mono text-[11px] uppercase tracking-wide text-grey">{label}</p>
+      )}
+      <div className="mt-1">{body}</div>
+      {hint && (
+        <p id={hintId} className="mt-1 text-xs text-grey">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }

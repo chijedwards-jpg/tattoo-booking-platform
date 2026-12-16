@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { isFlashBookable } from "@/lib/flash";
 import { acceptsClientBookings, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 import { FlashBooking } from "./FlashBooking";
+import { releaseExpiredFlashHolds } from "@/lib/flashHolds";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,8 @@ export async function generateMetadata(
 
 export default async function FlashDesignPage(props: { params: Promise<{ slug: string; id: string }> }) {
   const params = await props.params;
+  const owner = await prisma.flashDesign.findUnique({ where: { id: params.id }, select: { artistId: true } });
+  if (owner) await releaseExpiredFlashHolds({ artistId: owner.artistId });
   const design = await loadDesign(params.id, params.slug);
   if (!design) notFound();
 

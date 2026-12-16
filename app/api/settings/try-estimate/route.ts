@@ -67,6 +67,7 @@ export async function POST(req: NextRequest) {
       sizeInches: input.sizeInches,
       sizePreset: input.sizePreset,
       placement: input.placement,
+      artistLimits: artist.restrictions.filter((r) => r.type !== "PLACEMENT").map((r) => r.value),
     });
   } catch (err) {
     console.error("Try-an-estimate analysis failed:", err);

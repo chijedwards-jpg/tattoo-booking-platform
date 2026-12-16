@@ -42,7 +42,7 @@ export function TimeZoneForm({ timeZone }: { timeZone: string }) {
           ))}
         </select>
       </Field>
-      {error && <p className="mt-2 text-sm text-ink-red">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-ink-red">{error}</p>}
     </div>
   );
 }
