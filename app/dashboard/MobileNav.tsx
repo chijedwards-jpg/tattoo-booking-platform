@@ -10,7 +10,15 @@ import LogoutButton from "./LogoutButton";
  * Phone-width dashboard header: the sidebar would take two thirds of the
  * screen there, so it becomes a menu that drops down from a top bar.
  */
-export default function MobileNav({ artistName, slug }: { artistName: string; slug: string }) {
+export default function MobileNav({
+  artistName,
+  slug,
+  showAdmin = false,
+}: {
+  artistName: string;
+  slug: string;
+  showAdmin?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
 
@@ -42,7 +50,7 @@ export default function MobileNav({ artistName, slug }: { artistName: string; sl
       </div>
       {open && (
         <div className="max-h-[calc(100vh-60px)] overflow-y-auto border-t border-white/10 px-4 pb-4 pt-2">
-          <DashboardNav />
+          <DashboardNav showAdmin={showAdmin} />
           <div className="mt-3">
             <LogoutButton />
           </div>

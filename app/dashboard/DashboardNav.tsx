@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Home, Users, Calendar, DollarSign, Palette, ShieldAlert, CalendarClock, Settings as SettingsIcon, CreditCard, Images, Zap,
-  BookUser, Store, MessageCircle, Wallet, FileSignature, FlaskConical,
+  BookUser, Store, MessageCircle, Wallet, FileSignature, FlaskConical, ShieldCheck,
 } from "lucide-react";
 
 const NAV = [
@@ -27,7 +27,7 @@ const NAV = [
   { href: "/dashboard/settings/billing", label: "Billing", Icon: CreditCard },
 ];
 
-export default function DashboardNav() {
+export default function DashboardNav({ showAdmin = false }: { showAdmin?: boolean }) {
   const pathname = usePathname();
 
   return (
@@ -46,6 +46,14 @@ export default function DashboardNav() {
           </Link>
         );
       })}
+      {showAdmin && (
+        <Link
+          href="/admin"
+          className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-paper/70 transition-colors hover:bg-white/5 hover:text-paper"
+        >
+          <ShieldCheck size={15} /> Admin
+        </Link>
+      )}
     </nav>
   );
 }
