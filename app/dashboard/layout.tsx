@@ -5,6 +5,7 @@ import { hasActiveSubscriptionAccess, yearlyPlanLabel } from "@/lib/stripe";
 import { effectiveSubscriptionStatus, STUDIO_COVER_SELECT } from "@/lib/subscriptionAccess";
 import { SubscribeButton } from "./SubscribeButton";
 import { FixPaymentButton } from "./FixPaymentButton";
+import { isAdminEmail } from "@/lib/adminAccess";
 import { paywallKind } from "@/lib/billingState";
 import { TimeZoneAutoDetect } from "./TimeZoneAutoDetect";
 import DashboardNav from "./DashboardNav";
@@ -72,10 +73,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
     );
   }
 
+  const showAdmin = isAdminEmail(artist.email);
+
   return (
     <div className="flex min-h-screen flex-col bg-paper md:flex-row">
       {!artist.timeZone && <TimeZoneAutoDetect />}
-      <MobileNav artistName={artist.name} slug={artist.slug} />
+      <MobileNav artistName={artist.name} slug={artist.slug} showAdmin={showAdmin} />
       <aside className="hidden w-56 shrink-0 flex-col bg-ink px-4 py-6 text-paper md:flex">
         <div className="mb-8 px-2">
           <p className="font-display text-lg leading-tight">{artist.name}</p>
@@ -92,7 +95,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </a>
         </div>
 
-        <DashboardNav />
+        <DashboardNav showAdmin={showAdmin} />
 
         <LogoutButton />
       </aside>
